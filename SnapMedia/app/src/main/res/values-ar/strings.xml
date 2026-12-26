@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SnapMedia</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_browser">المتصفح</string>
+    <string name="nav_downloads">التنزيلات</string>
+    <string name="nav_library">المكتبة</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Notifications -->
+    <string name="channel_downloads_name">تنزيلات الوسائط</string>
+    <string name="channel_downloads_desc">إشعارات التقدم واكتمال تنزيل الفيديو والصوت</string>
+    <string name="channel_playback_name">تشغيل الوسائط</string>
+    <string name="channel_playback_desc">عناصر التحكم في تشغيل الصوت في الخلفية</string>
+    <string name="notif_downloading">جارٍ التنزيل…</string>
+    <string name="notif_preparing">جارٍ تجهيز التنزيل…</string>
+    <string name="notif_completed">اكتمل التنزيل</string>
+    <string name="notif_failed">فشل التنزيل</string>
+    <string name="notif_canceled">تم إلغاء التنزيل</string>
+
+    <!-- Home -->
+    <string name="search_or_paste">ابحث أو الصق رابط الفيديو…</string>
+    <string name="analyze">انتقال</string>
+    <string name="paste">لصق</string>
+    <string name="batch_urls">روابط متعددة</string>
+    <string name="platforms_title">المنصات الشائعة</string>
+    <string name="recent_searches">عمليات البحث الأخيرة</string>
+    <string name="clear_history">مسح</string>
+    <string name="clipboard_detected">تم اكتشاف رابط في الحافظة</string>
+    <string name="download_now">تحميل</string>
+    <string name="dismiss">تجاهل</string>
+    <string name="analyzing_media">جارٍ تحليل بيانات الوسائط…</string>
+    <string name="searching_media">جارٍ البحث…</string>
+    <string name="search_results">نتائج البحث</string>
+    <string name="batch_dialog_title">تحميل دفعة روابط</string>
+    <string name="batch_dialog_hint">الصق رابطاً واحداً في كل سطر</string>
+    <string name="enqueue_all">إضافة الكل للطابور</string>
+
+    <!-- Format Picker -->
+    <string name="choose_format">اختر الجودة والصيغة</string>
+    <string name="tab_video">فيديو</string>
+    <string name="tab_audio">صوت</string>
+    <string name="tab_playlist">قائمة تشغيل</string>
+    <string name="embed_subtitles">تحميل ودمج الترجمة (عربي / إنجليزي)</string>
+    <string name="select_all">تحديد الكل</string>
+    <string name="start_download">بدء التحميل</string>
+    <string name="start_selected_download">تحميل المحدد (%1$d)</string>
+
+    <!-- Browser -->
+    <string name="browser_url_hint">أدخل رابطاً أو ابحث…</string>
+    <string name="desktop_mode">وضع سطح المكتب</string>
+    <string name="ad_blocker">حجب نطاقات الإعلانات</string>
+    <string name="detected_streams">الوسائط المكتشفة (%1$d)</string>
+    <string name="bookmark_added">تم حفظ الإشارة المرجعية</string>
+    <string name="bookmarks">الإشارات المرجعية</string>
+
+    <!-- Downloads -->
+    <string name="downloads_active">نشطة</string>
+    <string name="downloads_completed">مكتملة</string>
+    <string name="downloads_failed">فاشلة</string>
+    <string name="no_downloads">لا توجد تنزيلات بعد</string>
+    <string name="no_downloads_subtitle">الصق رابطاً أو تصفح المنصات للبدء بالتحميل</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_retry">إعادة</string>
+    <string name="action_play">تشغيل</string>
+    <string name="action_share">مشاركة</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_lock_vault">نقل للخزنة</string>
+    <string name="action_add_playlist">إضافة لقائمة</string>
+    <string name="delete_dialog_title">حذف التنزيل؟</string>
+    <string name="delete_also_file">حذف الملف من ذاكرة الجهاز أيضاً</string>
+
+    <!-- Library & Vault -->
+    <string name="lib_videos">فيديوهات</string>
+    <string name="lib_music">صوتيات</string>
+    <string name="lib_playlists">قوائم التشغيل</string>
+    <string name="private_vault">الخزنة الخاصة</string>
+    <string name="create_playlist">قائمة تشغيل جديدة</string>
+    <string name="playlist_name_hint">اسم قائمة التشغيل</string>
+    <string name="search_library">تصفية المكتبة…</string>
+    <string name="vault_set_pin">عيّن رمز PIN مكوناً من 4 أرقام</string>
+    <string name="vault_enter_pin">أدخل رمز الخزنة</string>
+    <string name="vault_wrong_pin">رمز PIN غير صحيح</string>
+    <string name="vault_empty">الخزنة فارغة</string>
+    <string name="vault_unlock_item">إرجاع إلى المكتبة</string>
+
+    <!-- Player -->
+    <string name="player_speed">السرعة</string>
+    <string name="player_pip">صورة داخل صورة</string>
+    <string name="player_loop">تكرار</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_theme">السمة</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="settings_dynamic_color">الألوان الديناميكية (Material You)</string>
+    <string name="settings_downloads">التنزيلات</string>
+    <string name="settings_default_video">جودة الفيديو الافتراضية</string>
+    <string name="settings_default_audio">صيغة الصوت الافتراضية</string>
+    <string name="settings_wifi_only">التحميل عبر Wi-Fi فقط</string>
+    <string name="settings_aria2c">تسريع التحميل متعدد الخيوط (Aria2c)</string>
+    <string name="settings_embed_thumb">دمج الصورة المصغرة في ملفات الصوت</string>
+    <string name="settings_embed_meta">دمج البيانات الوصفية (العنوان / الفنان)</string>
+    <string name="settings_custom_args">خيارات yt-dlp المخصصة</string>
+    <string name="settings_engine">محرك الاستخراج (yt-dlp)</string>
+    <string name="settings_ytdlp_version">الإصدار: %1$s</string>
+    <string name="settings_update_stable">تحديث المستقر</string>
+    <string name="settings_update_nightly">تحديث التجريبي</string>
+    <string name="settings_privacy">الخصوصية والتخزين</string>
+    <string name="settings_reset_pin">إعادة تعيين رمز الخزنة</string>
+    <string name="settings_clear_cache">مسح الملفات المؤقتة</string>
+    <string name="settings_clipboard_monitor">اكتشاف الروابط المنسوخة تلقائياً</string>
+    <string name="settings_about">حول SnapMedia</string>
+    <string name="settings_about_desc">تطبيق مفتوح المصدر لتحميل وتشغيل الوسائط يعمل بـ yt-dlp و FFmpeg و Aria2c و Media3.</string>
+
+    <!-- Common -->
+    <string name="ok">موافق</string>
+    <string name="cancel">إلغاء</string>
+    <string name="save">حفظ</string>
+    <string name="create">إنشاء</string>
+    <string name="close">إغلاق</string>
+    <string name="error_invalid_url">يرجى إدخال رابط صحيح أو كلمة بحث</string>
+</resources>

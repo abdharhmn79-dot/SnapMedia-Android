@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Circular badge -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24c16.57,0 30,13.43 30,30s-13.43,30 -30,30 -30,-13.43 -30,-30S37.43,24 54,24z" />
+    <!-- Download arrow -->
+    <path
+        android:fillColor="#FF3B30"
+        android:pathData="M50,36h8v20h8L54,70 42,56h8z" />
+    <!-- Bottom tray bar -->
+    <path
+        android:fillColor="#FFC107"
+        android:pathData="M40,72h28v4.5H40z" />
+</vector>

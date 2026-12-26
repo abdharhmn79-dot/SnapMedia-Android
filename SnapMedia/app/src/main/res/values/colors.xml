@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="snap_red">#FF3B30</color>
+    <color name="snap_amber">#FFC107</color>
+    <color name="snap_dark_bg">#0F1115</color>
+</resources>

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SnapMedia</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_browser">Browser</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Notifications -->
+    <string name="channel_downloads_name">Media Downloads</string>
+    <string name="channel_downloads_desc">Progress and completion notifications for media downloads</string>
+    <string name="channel_playback_name">Media Playback</string>
+    <string name="channel_playback_desc">Background audio playback controls</string>
+    <string name="notif_downloading">Downloading…</string>
+    <string name="notif_preparing">Preparing download…</string>
+    <string name="notif_completed">Download completed</string>
+    <string name="notif_failed">Download failed</string>
+    <string name="notif_canceled">Download canceled</string>
+
+    <!-- Home -->
+    <string name="search_or_paste">Search or paste media URL…</string>
+    <string name="analyze">Go</string>
+    <string name="paste">Paste</string>
+    <string name="batch_urls">Batch URLs</string>
+    <string name="platforms_title">Popular Platforms</string>
+    <string name="recent_searches">Recent Searches</string>
+    <string name="clear_history">Clear</string>
+    <string name="clipboard_detected">Link detected in clipboard</string>
+    <string name="download_now">Download</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="analyzing_media">Analyzing media info…</string>
+    <string name="searching_media">Searching…</string>
+    <string name="search_results">Search Results</string>
+    <string name="batch_dialog_title">Batch URL Download</string>
+    <string name="batch_dialog_hint">Paste one URL per line</string>
+    <string name="enqueue_all">Queue All</string>
+
+    <!-- Format Picker -->
+    <string name="choose_format">Choose Format</string>
+    <string name="tab_video">Video</string>
+    <string name="tab_audio">Audio</string>
+    <string name="tab_playlist">Playlist</string>
+    <string name="embed_subtitles">Download &amp; embed subtitles (AR/EN)</string>
+    <string name="select_all">Select all</string>
+    <string name="start_download">Start Download</string>
+    <string name="start_selected_download">Download Selected (%1$d)</string>
+
+    <!-- Browser -->
+    <string name="browser_url_hint">Enter URL or search…</string>
+    <string name="desktop_mode">Desktop Mode</string>
+    <string name="ad_blocker">Block Ad Domains</string>
+    <string name="detected_streams">Detected Media (%1$d)</string>
+    <string name="bookmark_added">Bookmark saved</string>
+    <string name="bookmarks">Bookmarks</string>
+
+    <!-- Downloads -->
+    <string name="downloads_active">Active</string>
+    <string name="downloads_completed">Completed</string>
+    <string name="downloads_failed">Failed</string>
+    <string name="no_downloads">No downloads yet</string>
+    <string name="no_downloads_subtitle">Paste a link or browse platforms to start downloading</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_play">Play</string>
+    <string name="action_share">Share</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_lock_vault">Move to Vault</string>
+    <string name="action_add_playlist">Add to Playlist</string>
+    <string name="delete_dialog_title">Remove download?</string>
+    <string name="delete_also_file">Also delete local file from device</string>
+
+    <!-- Library & Vault -->
+    <string name="lib_videos">Videos</string>
+    <string name="lib_music">Music</string>
+    <string name="lib_playlists">Playlists</string>
+    <string name="private_vault">Private Vault</string>
+    <string name="create_playlist">New Playlist</string>
+    <string name="playlist_name_hint">Playlist name</string>
+    <string name="search_library">Filter library…</string>
+    <string name="vault_set_pin">Set 4-digit Vault PIN</string>
+    <string name="vault_enter_pin">Enter Vault PIN</string>
+    <string name="vault_wrong_pin">Incorrect PIN</string>
+    <string name="vault_empty">Vault is empty</string>
+    <string name="vault_unlock_item">Restore to Library</string>
+
+    <!-- Player -->
+    <string name="player_speed">Speed</string>
+    <string name="player_pip">PiP</string>
+    <string name="player_loop">Loop</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Dynamic Colors (Material You)</string>
+    <string name="settings_downloads">Downloads</string>
+    <string name="settings_default_video">Default Video Quality</string>
+    <string name="settings_default_audio">Default Audio Format</string>
+    <string name="settings_wifi_only">Download on Wi-Fi only</string>
+    <string name="settings_aria2c">Use Aria2c multi-thread accelerator</string>
+    <string name="settings_embed_thumb">Embed thumbnail in audio files</string>
+    <string name="settings_embed_meta">Embed metadata (title/artist)</string>
+    <string name="settings_custom_args">Custom yt-dlp arguments</string>
+    <string name="settings_engine">Extraction Engine (yt-dlp)</string>
+    <string name="settings_ytdlp_version">Version: %1$s</string>
+    <string name="settings_update_stable">Update Stable</string>
+    <string name="settings_update_nightly">Update Nightly</string>
+    <string name="settings_privacy">Privacy &amp; Storage</string>
+    <string name="settings_reset_pin">Reset Vault PIN</string>
+    <string name="settings_clear_cache">Clear Temp Cache</string>
+    <string name="settings_clipboard_monitor">Detect copied links automatically</string>
+    <string name="settings_about">About SnapMedia</string>
+    <string name="settings_about_desc">Open-source Android media downloader &amp; player powered by yt-dlp, FFmpeg, Aria2c &amp; Media3.</string>
+
+    <!-- Common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="create">Create</string>
+    <string name="close">Close</string>
+    <string name="error_invalid_url">Please enter a valid URL or search query</string>
+</resources>
