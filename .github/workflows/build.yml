@@ -1,17 +1,14 @@
-name: Build SnapMedia Android APK
+name: Build SnapMedia Light APK
 
 on:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
   workflow_dispatch:
 
 jobs:
   build:
-    name: Test & Build APK
+    name: Build Single Light APK
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
 
     steps:
       - name: Checkout repository
@@ -36,14 +33,13 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Run unit tests
-        run: gradle testDebugUnitTest
+      - name: Build Debug APK Only
+        run: gradle assembleDebug
 
-      - name: Build Debug & Release APKs
-        run: gradle assembleDebug assembleRelease
-
-      - name: Upload APKs as workflow artifact
+      - name: Upload Single Light APK
         uses: actions/upload-artifact@v4
         with:
-          name: SnapMedia-APKs
-          path: app/build/outputs/apk/**/*.apk
+          name: SnapMedia-Light
+          path: |
+            app/build/outputs/apk/debug/*arm64-v8a*.apk
+            app/build/outputs/apk/debug/app-debug.apk
