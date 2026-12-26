@@ -103,7 +103,8 @@ data class DownloadRequestSpec(
     val outputExt: String,
     val qualityLabel: String,
     val audioBitrateKbps: Int? = null,
-    val embedSubtitles: Boolean = false
+    val embedSubtitles: Boolean = false,
+    val sizeBytes: Long = 0L
 )
 
 data class PlatformShortcut(

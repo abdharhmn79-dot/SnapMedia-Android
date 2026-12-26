@@ -58,6 +58,7 @@ import com.snapmedia.app.core.model.MediaInfo
 import com.snapmedia.app.core.model.MediaType
 import com.snapmedia.app.core.model.VideoQualityPreset
 import com.snapmedia.app.core.util.FormatUtils
+import com.snapmedia.app.core.util.SizeEstimator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -192,7 +193,7 @@ private fun SingleMediaPickerContent(
                     val isSelected = selectedSpecificFormat == null && selectedPreset == preset
                     SelectableFormatRow(
                         title = preset.label,
-                        subtitle = "MP4 (Video + Audio merged)",
+                        subtitle = "MP4 • " + SizeEstimator.label(SizeEstimator.preset(mediaInfo, preset)),
                         badge = preset.badge,
                         selected = isSelected,
                         onClick = {
@@ -216,7 +217,7 @@ private fun SingleMediaPickerContent(
                             title = "${fmt.resolutionLabel} (${fmt.ext.uppercase()})",
                             subtitle = buildString {
                                 append(if (fmt.isMuxed) "Video+Audio" else "Video + Best Audio")
-                                if (fmt.fileSizeBytes > 0) append(" • ${FormatUtils.formatBytes(fmt.fileSizeBytes)}")
+                                append(" • " + SizeEstimator.label(SizeEstimator.video(mediaInfo, fmt)))
                             },
                             badge = if (fmt.height >= 1080) "HD" else fmt.ext.uppercase(),
                             selected = isSelected,
@@ -228,7 +229,7 @@ private fun SingleMediaPickerContent(
                 items(AudioFormatPreset.entries) { preset ->
                     SelectableFormatRow(
                         title = preset.label,
-                        subtitle = "FFmpeg extract + metadata",
+                        subtitle = SizeEstimator.label(SizeEstimator.audio(mediaInfo, preset)),
                         badge = preset.ytDlpExt.uppercase(),
                         selected = selectedAudio == preset,
                         onClick = { selectedAudio = preset }
@@ -269,7 +270,8 @@ private fun SingleMediaPickerContent(
                         outputExt = selectedAudio.ytDlpExt,
                         qualityLabel = selectedAudio.label,
                         audioBitrateKbps = selectedAudio.bitrateKbps,
-                        embedSubtitles = false
+                        embedSubtitles = false,
+                        sizeBytes = SizeEstimator.audio(mediaInfo, selectedAudio)
                     )
                 } else {
                     val exact = selectedSpecificFormat
@@ -288,7 +290,9 @@ private fun SingleMediaPickerContent(
                         formatSelector = selector,
                         outputExt = "mp4",
                         qualityLabel = exact?.resolutionLabel ?: selectedPreset.label,
-                        embedSubtitles = embedSubtitles
+                        embedSubtitles = embedSubtitles,
+                        sizeBytes = exact?.let { SizeEstimator.video(mediaInfo, it) }
+                            ?: SizeEstimator.preset(mediaInfo, selectedPreset)
                     )
                 }
                 onDownload(spec)

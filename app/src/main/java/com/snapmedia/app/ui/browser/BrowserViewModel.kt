@@ -1,5 +1,6 @@
 package com.snapmedia.app.ui.browser
 
+import android.os.Bundle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -71,6 +72,9 @@ class BrowserViewModel(
     fun onUrlChanged(url: String) {
         _uiState.update { it.copy(currentUrl = url, addressInput = url) }
     }
+
+    /** WebView history, kept while the user visits other tabs. */
+    val webState = Bundle()
 
     fun onPageTitle(title: String) {
         _uiState.update { it.copy(pageTitle = title) }

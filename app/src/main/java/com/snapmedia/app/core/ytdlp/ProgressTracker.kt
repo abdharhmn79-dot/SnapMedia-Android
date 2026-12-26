@@ -1,8 +1,8 @@
 package com.snapmedia.app.core.ytdlp
 
 /** Turns raw yt-dlp / aria2c output into one monotonic 0..100 value. */
-class ProgressTracker(private var parts: Int = 1) {
-    var percent = 0f
+class ProgressTracker(private var parts: Int = 1, start: Float = 0f) {
+    var percent = start
         private set
     var speed: String? = null
         private set
@@ -15,6 +15,11 @@ class ProgressTracker(private var parts: Int = 1) {
         if (line.startsWith("[download] Destination:")) {
             // Subtitle and thumbnail files are not media streams.
             if (SIDE_FILES.none { line.endsWith(it) }) part++
+            return
+        }
+        // On resume a finished stream is skipped without a "Destination" line.
+        if (line.endsWith("has already been downloaded")) {
+            part++
             return
         }
         if (POST.any { line.startsWith(it) }) {

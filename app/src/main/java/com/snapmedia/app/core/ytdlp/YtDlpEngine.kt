@@ -154,6 +154,7 @@ class YtDlpEngine(private val appContext: Context) {
         workDir: File,
         settings: AppSettings,
         processId: String,
+        startPercent: Float,
         onProgress: (percent: Float, etaSeconds: Long, speed: String?, processing: Boolean) -> Unit
     ): File = withContext(Dispatchers.IO) {
         require(!UrlUtils.isFeedPage(spec.url)) { appContext.getString(R.string.error_not_video) }
@@ -162,6 +163,8 @@ class YtDlpEngine(private val appContext: Context) {
         val outputTemplate = "${workDir.absolutePath}/$safeBase.%(ext)s"
 
         val request = YoutubeDLRequest(spec.url).apply {
+            addOption("--continue")
+            addOption("--part")
             addOption("--no-mtime")
             addOption("--no-playlist")
             addOption("--newline")
@@ -202,7 +205,7 @@ class YtDlpEngine(private val appContext: Context) {
             val isYouTube = spec.url.contains("youtube.com") || spec.url.contains("youtu.be")
             if (settings.useAria2c && isAria2cAvailable && !isYouTube) {
                 addOption("--downloader", "libaria2c.so")
-                addOption("--downloader-args", "aria2c:-x 8 -k 1M -s 8 --summary-interval=1")
+                addOption("--downloader-args", "aria2c:-x 8 -k 1M -s 8 --summary-interval=1 --continue=true --auto-save-interval=1")
             }
 
             // Append optional user-defined yt-dlp flags
@@ -223,7 +226,7 @@ class YtDlpEngine(private val appContext: Context) {
             }
         }
 
-        val tracker = ProgressTracker()
+        val tracker = ProgressTracker(start = startPercent)
         resilient {
             withCookies(spec.url, request) {
                 YoutubeDL.getInstance().execute(

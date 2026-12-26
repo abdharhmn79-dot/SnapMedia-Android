@@ -1,5 +1,6 @@
 package com.snapmedia.app.ui.downloads
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -284,7 +285,9 @@ private fun DownloadItemCard(
                         )
                         if (item.fileSizeBytes > 0) {
                             Text(
-                                text = FormatUtils.formatBytes(item.fileSizeBytes),
+                                text = if (status == DownloadStatus.COMPLETED) FormatUtils.formatBytes(item.fileSizeBytes)
+                                else FormatUtils.formatBytes((item.fileSizeBytes * item.progress / 100f).toLong()) +
+                                    " / ≈ " + FormatUtils.formatBytes(item.fileSizeBytes),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -388,9 +391,12 @@ private fun DownloadItemCard(
             }
 
             if (!item.errorMessage.isNullOrBlank() && status == DownloadStatus.FAILED) {
+                var showError by remember { mutableStateOf(false) }
+                if (showError) ErrorDialog(item.url + "\n\n" + item.errorMessage) { showError = false }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = item.errorMessage,
+                    modifier = Modifier.clickable { showError = true },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
                     maxLines = 2,
@@ -399,4 +405,33 @@ private fun DownloadItemCard(
             }
         }
     }
+}
+
+/** Full failure log, selectable and copyable for bug reports. */
+@Composable
+private fun ErrorDialog(log: String, onClose: () -> Unit) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        text = {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(
+                    text = log,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
+                )
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(log))
+                onClose()
+            }) { Text(stringResource(android.R.string.copy)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onClose) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        }
+    )
 }

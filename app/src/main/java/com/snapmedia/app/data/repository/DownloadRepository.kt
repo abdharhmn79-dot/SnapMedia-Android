@@ -45,6 +45,7 @@ class DownloadRepository(
             qualityLabel = spec.qualityLabel,
             audioBitrateKbps = spec.audioBitrateKbps,
             embedSubtitles = spec.embedSubtitles,
+            fileSizeBytes = spec.sizeBytes,
             status = DownloadStatus.QUEUED.name
         )
         downloadDao.upsert(entity)
@@ -69,6 +70,7 @@ class DownloadRepository(
 
     suspend fun resume(taskId: String) {
         val existing = downloadDao.getById(taskId) ?: return
+        if (existing.statusEnum != DownloadStatus.PAUSED) return
         // Keeps the progress; yt-dlp continues from the .part files.
         downloadDao.updateProgress(taskId, DownloadStatus.QUEUED.name, existing.progress, null, 0L)
         scheduler.enqueue(taskId, wifiOnly = settingsDataStore.current().wifiOnly)

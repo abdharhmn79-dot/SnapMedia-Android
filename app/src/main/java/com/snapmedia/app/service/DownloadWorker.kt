@@ -92,7 +92,7 @@ class DownloadWorker(
                     }
                 }
                 try {
-                    engine.download(spec, workDir, settings, taskId) { percent, eta, speed, processing ->
+                    engine.download(spec, workDir, settings, taskId, entity.progress) { percent, eta, speed, processing ->
                         updates.trySend(Progress(percent, eta, speed, processing))
                     }
                 } finally {
@@ -182,6 +182,13 @@ class DownloadWorker(
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .addAction(
+                android.R.drawable.ic_media_pause,
+                appContext.getString(R.string.action_pause),
+                DownloadActionReceiver.action(
+                    appContext, DownloadActionReceiver.PAUSE, inputData.getString(KEY_TASK_ID).orEmpty()
+                )
+            )
             .setProgress(100, progress.coerceIn(0, 100), indeterminate)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()

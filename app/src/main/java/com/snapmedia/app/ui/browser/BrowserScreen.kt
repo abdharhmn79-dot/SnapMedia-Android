@@ -107,6 +107,33 @@ fun BrowserScreen(
 
     BackHandler(enabled = webViewRef?.canGoBack() == true) { webViewRef?.goBack() }
 
+    // Full screen video: the page hands over a view that is laid over the whole window.
+    var fullscreen by remember {
+        mutableStateOf<Pair<android.view.View, WebChromeClient.CustomViewCallback>?>(null)
+    }
+    BackHandler(enabled = fullscreen != null) { fullscreen?.second?.onCustomViewHidden() }
+    val activityContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.DisposableEffect(fullscreen) {
+        val current = fullscreen
+        val activity = generateSequence(activityContext) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<android.app.Activity>().firstOrNull()
+        val decor = activity?.window?.decorView as? android.view.ViewGroup
+        val orientation = activity?.requestedOrientation
+        if (current != null && decor != null) {
+            current.first.setBackgroundColor(android.graphics.Color.BLACK)
+            current.first.keepScreenOn = true
+            decor.addView(current.first, android.view.ViewGroup.LayoutParams(-1, -1))
+            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        }
+        onDispose {
+            if (current != null && decor != null) {
+                decor.removeView(current.first)
+                activity?.requestedOrientation =
+                    orientation ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
@@ -221,6 +248,13 @@ fun BrowserScreen(
 
             Box(modifier = Modifier.weight(1f)) {
                 AndroidView(
+                    onRelease = { view ->
+                        (view as? WebView)?.let {
+                            it.saveState(viewModel.webState)
+                            webViewRef = null
+                            it.destroy()
+                        }
+                    },
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         WebView(ctx).apply {
@@ -233,6 +267,14 @@ fun BrowserScreen(
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
                             webChromeClient = object : WebChromeClient() {
+                                override fun onShowCustomView(view: android.view.View?, callback: CustomViewCallback?) {
+                                    if (view != null && callback != null) fullscreen = view to callback
+                                }
+
+                                override fun onHideCustomView() {
+                                    fullscreen = null
+                                }
+
                                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                     viewModel.onProgress(newProgress)
                                 }
@@ -291,7 +333,11 @@ fun BrowserScreen(
                                 }
                             }
 
-                            loadUrl(viewModel.uiState.value.currentUrl)
+                            this.settings.loadWithOverviewMode = true
+                            this.settings.useWideViewPort = true
+                            val restored = initialUrl.isNullOrBlank() && !viewModel.webState.isEmpty &&
+                                restoreState(viewModel.webState) != null
+                            if (!restored) loadUrl(viewModel.uiState.value.currentUrl)
                             webViewRef = this
                         }
                     }
