@@ -94,7 +94,7 @@ object YtDlpJsonParser {
         val id = obj.stringOrNull("id") ?: return null
         val rawUrl = obj.stringOrNull("webpage_url")
             ?: obj.stringOrNull("url")
-            ?: fallbackUrl
+            ?: ""
         val resolvedUrl = when {
             rawUrl.startsWith("http://") || rawUrl.startsWith("https://") -> rawUrl
             id.length == 11 -> "https://www.youtube.com/watch?v=$id"
