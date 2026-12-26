@@ -92,6 +92,7 @@ fun StatusBadge(status: DownloadStatus, modifier: Modifier = Modifier) {
         DownloadStatus.MERGING -> Triple(SnapAmber.copy(alpha = 0.2f), SnapAmber, "MERGING")
         DownloadStatus.COMPLETED -> Triple(SnapEmerald.copy(alpha = 0.2f), SnapEmerald, "DONE")
         DownloadStatus.FAILED -> Triple(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.error, "FAILED")
+        DownloadStatus.PAUSED -> Triple(SnapAmber.copy(alpha = 0.2f), SnapAmber, "PAUSED")
         DownloadStatus.CANCELED -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, "CANCELED")
     }
     Surface(

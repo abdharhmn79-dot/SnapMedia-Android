@@ -1,5 +1,6 @@
 package com.snapmedia.app.ui.downloads
 
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -145,6 +146,8 @@ fun DownloadsScreen(
                             item = item,
                             onPlay = { onPlayMedia(item) },
                             onCancel = { viewModel.cancel(item.id) },
+                            onPause = { viewModel.pause(item.id) },
+                            onResume = { viewModel.resume(item.id) },
                             onRetry = { viewModel.retry(item.id) },
                             onShare = {
                                 item.filePath?.let { path ->
@@ -215,6 +218,8 @@ private fun DownloadItemCard(
     item: DownloadEntity,
     onPlay: () -> Unit,
     onCancel: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onRetry: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
@@ -289,6 +294,17 @@ private fun DownloadItemCard(
 
                 when (status) {
                     DownloadStatus.QUEUED, DownloadStatus.PREPARING, DownloadStatus.DOWNLOADING, DownloadStatus.MERGING -> {
+                        IconButton(onClick = onPause) {
+                            Icon(Icons.Default.Pause, contentDescription = stringResource(R.string.action_pause))
+                        }
+                        IconButton(onClick = onCancel) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_cancel))
+                        }
+                    }
+                    DownloadStatus.PAUSED -> {
+                        IconButton(onClick = onResume) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.action_resume))
+                        }
                         IconButton(onClick = onCancel) {
                             Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_cancel))
                         }
@@ -340,9 +356,9 @@ private fun DownloadItemCard(
                 }
             }
 
-            if (status == DownloadStatus.PREPARING || status == DownloadStatus.DOWNLOADING || status == DownloadStatus.MERGING) {
+            if (status == DownloadStatus.PREPARING || status == DownloadStatus.DOWNLOADING || status == DownloadStatus.MERGING || status == DownloadStatus.PAUSED) {
                 Spacer(modifier = Modifier.height(8.dp))
-                if (status == DownloadStatus.PREPARING) {
+                if (status != DownloadStatus.PAUSED && (status != DownloadStatus.DOWNLOADING || item.progress <= 0f)) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 } else {
                     LinearProgressIndicator(

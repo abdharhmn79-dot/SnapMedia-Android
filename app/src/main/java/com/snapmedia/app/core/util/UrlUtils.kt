@@ -65,10 +65,21 @@ object UrlUtils {
             "youtube.com/watch", "youtu.be/", "youtube.com/shorts/",
             "tiktok.com/", "instagram.com/reel/", "instagram.com/p/",
             "facebook.com/watch", "facebook.com/reel/", "fb.watch/",
+            "facebook.com/share/", "/videos/", "facebook.com/story.php",
             "x.com/", "twitter.com/",
             "vimeo.com/", "dailymotion.com/video/",
             "soundcloud.com/", "reddit.com/r/", "twitch.tv/"
         ).any { lower.contains(it) }
+    }
+
+    /** Home and feed pages hold no single video (yt-dlp names YouTube's "recommended"). */
+    fun isFeedPage(url: String): Boolean {
+        val rest = url.substringAfter("://").substringBefore('#')
+        val host = rest.substringBefore('/').substringBefore('?').lowercase(Locale.US)
+            .removePrefix("www.").removePrefix("m.")
+        if (host !in setOf("youtube.com", "facebook.com", "instagram.com", "tiktok.com")) return false
+        val path = rest.substringAfter('/', "")
+        return path.isEmpty() || path.startsWith("?") || path.startsWith("feed")
     }
 
     fun isBlockedAdHost(url: String): Boolean {

@@ -68,6 +68,10 @@ class BrowserViewModel(
         }
     }
 
+    fun onUrlChanged(url: String) {
+        _uiState.update { it.copy(currentUrl = url, addressInput = url) }
+    }
+
     fun onPageTitle(title: String) {
         _uiState.update { it.copy(pageTitle = title) }
     }

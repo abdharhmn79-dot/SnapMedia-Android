@@ -38,7 +38,8 @@ class DownloadsViewModel(
                 DownloadStatus.QUEUED,
                 DownloadStatus.PREPARING,
                 DownloadStatus.DOWNLOADING,
-                DownloadStatus.MERGING
+                DownloadStatus.MERGING,
+                DownloadStatus.PAUSED
             )
         }
         val completed = items.filter { it.statusEnum == DownloadStatus.COMPLETED }
@@ -59,6 +60,14 @@ class DownloadsViewModel(
 
     fun selectTab(index: Int) {
         selectedTab.value = index
+    }
+
+    fun pause(taskId: String) {
+        viewModelScope.launch { downloadRepository.pause(taskId) }
+    }
+
+    fun resume(taskId: String) {
+        viewModelScope.launch { downloadRepository.resume(taskId) }
     }
 
     fun cancel(taskId: String) {

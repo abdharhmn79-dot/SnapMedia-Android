@@ -124,4 +124,7 @@
     <string name="create">إنشاء</string>
     <string name="close">إغلاق</string>
     <string name="error_invalid_url">يرجى إدخال رابط صحيح أو كلمة بحث</string>
+    <string name="action_pause">إيقاف مؤقت</string>
+    <string name="action_resume">استئناف</string>
+    <string name="error_not_video">افتح الفيديو أولاً ثم اضغط تحميل.</string>
 </resources>

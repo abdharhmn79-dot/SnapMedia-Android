@@ -33,7 +33,7 @@ interface DownloadDao {
             progress = :progress,
             speedText = :speedText,
             etaSeconds = :etaSeconds
-        WHERE id = :id
+        WHERE id = :id AND (status NOT IN ('PAUSED', 'CANCELED') OR :status = 'QUEUED')
         """
     )
     suspend fun updateProgress(

@@ -10,6 +10,7 @@ enum class DownloadStatus {
     PREPARING,
     DOWNLOADING,
     MERGING,
+    PAUSED,
     COMPLETED,
     FAILED,
     CANCELED

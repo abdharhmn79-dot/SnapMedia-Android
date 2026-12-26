@@ -18,10 +18,12 @@ import com.snapmedia.app.core.model.DownloadRequestSpec
 import com.snapmedia.app.core.model.DownloadStatus
 import com.snapmedia.app.core.util.FormatUtils
 import com.snapmedia.app.core.util.StorageUtils
+import com.snapmedia.app.data.local.DownloadDao
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class DownloadWorker(
@@ -47,7 +49,7 @@ class DownloadWorker(
             dao.updateProgress(
                 id = taskId,
                 status = DownloadStatus.PREPARING.name,
-                progress = 0f,
+                progress = entity.progress,
                 speedText = null,
                 etaSeconds = 0L
             )
@@ -75,50 +77,29 @@ class DownloadWorker(
                 embedSubtitles = entity.embedSubtitles
             )
 
-            var lastUpdateMs = 0L
-            val progressScope = CoroutineScope(Dispatchers.IO)
-
-            val downloadedFile = engine.download(
-                spec = spec,
-                workDir = workDir,
-                settings = settings,
-                processId = taskId,
-                onProgress = { percent, eta, speed ->
-                    val now = System.currentTimeMillis()
-                    if (now - lastUpdateMs >= 450L || percent >= 99.5f) {
-                        lastUpdateMs = now
-                        val status = if (percent >= 99.5f) {
-                            DownloadStatus.MERGING
-                        } else {
-                            DownloadStatus.DOWNLOADING
-                        }
-                        val etaPart = FormatUtils.formatEta(eta)
-                        val infoText = buildString {
-                            append("${percent.toInt()}%")
-                            if (!speed.isNullOrBlank()) append(" • $speed")
-                            if (etaPart.isNotBlank()) append(" • $etaPart")
-                        }
-                        notificationManager.notify(
-                            notifId,
-                            buildNotification(
-                                title = entity.title,
-                                text = infoText,
-                                progress = percent.toInt(),
-                                indeterminate = false
-                            )
-                        )
-                        progressScope.launch {
-                            dao.updateProgress(
-                                id = taskId,
-                                status = status.name,
-                                progress = percent,
-                                speedText = speed,
-                                etaSeconds = eta
-                            )
-                        }
+            // One ordered writer: a late progress write can no longer overwrite COMPLETED.
+            val updates = Channel<Progress>(Channel.CONFLATED)
+            val downloadedFile = coroutineScope {
+                val writer = launch {
+                    for (p in updates) {
+                        val status = if (p.processing) DownloadStatus.MERGING else DownloadStatus.DOWNLOADING
+                        dao.updateProgress(taskId, status.name, p.percent, p.speed, p.eta)
+                        val text = listOfNotNull("${p.percent.toInt()}%", p.speed,
+                            FormatUtils.formatEta(p.eta).ifBlank { null }).joinToString(" • ")
+                        notificationManager.notify(notifId, buildNotification(
+                            entity.title, text, p.percent.toInt(), p.processing || p.percent <= 0f))
+                        delay(500)
                     }
                 }
-            )
+                try {
+                    engine.download(spec, workDir, settings, taskId) { percent, eta, speed, processing ->
+                        updates.trySend(Progress(percent, eta, speed, processing))
+                    }
+                } finally {
+                    updates.close()
+                    writer.join()
+                }
+            }
 
             val finalExt = downloadedFile.extension.ifBlank { entity.outputExt }
             val fileSize = downloadedFile.length()
@@ -141,22 +122,31 @@ class DownloadWorker(
             notifyFinished(notifId + 1, entity.title, appContext.getString(R.string.notif_completed))
             return Result.success()
         } catch (_: YoutubeDL.CanceledException) {
-            dao.markStatusWithError(taskId, DownloadStatus.CANCELED.name, null)
-            notifyFinished(notifId + 1, entity.title, appContext.getString(R.string.notif_canceled))
+            if (!isPausedOrResumed(dao, taskId)) {
+                dao.markStatusWithError(taskId, DownloadStatus.CANCELED.name, null)
+                notifyFinished(notifId + 1, entity.title, appContext.getString(R.string.notif_canceled))
+            }
             return Result.failure()
-        } catch (_: CancellationException) {
+        } catch (e: CancellationException) {
+            // Pause, cancel or a system stop (WorkManager restarts the latter and it resumes).
             engine.cancel(taskId)
-            dao.markStatusWithError(taskId, DownloadStatus.CANCELED.name, null)
-            return Result.failure()
+            throw e
         } catch (e: Exception) {
+            if (isPausedOrResumed(dao, taskId)) return Result.failure()
             val message = e.localizedMessage ?: "Download error"
             dao.markStatusWithError(taskId, DownloadStatus.FAILED.name, message)
             notifyFinished(notifId + 1, entity.title, "${appContext.getString(R.string.notif_failed)}: $message")
             return Result.failure()
         } finally {
-            workDir.deleteRecursively()
+            // Partial files survive pause and failure so the next run resumes them.
+            if (dao.getById(taskId)?.statusEnum == DownloadStatus.COMPLETED) workDir.deleteRecursively()
         }
     }
+
+    private data class Progress(val percent: Float, val eta: Long, val speed: String?, val processing: Boolean)
+
+    private suspend fun isPausedOrResumed(dao: DownloadDao, id: String): Boolean =
+        dao.getById(id)?.statusEnum.let { it == DownloadStatus.PAUSED || it == DownloadStatus.QUEUED }
 
     private fun createForegroundInfo(
         notifId: Int,

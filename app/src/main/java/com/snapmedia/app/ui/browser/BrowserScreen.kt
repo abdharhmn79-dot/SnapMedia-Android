@@ -2,6 +2,9 @@ package com.snapmedia.app.ui.browser
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.content.Intent
+import android.webkit.CookieManager
+import androidx.activity.compose.BackHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -102,6 +105,8 @@ fun BrowserScreen(
     val mobileUa = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
     val desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 
+    BackHandler(enabled = webViewRef?.canGoBack() == true) { webViewRef?.goBack() }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
@@ -191,7 +196,7 @@ fun BrowserScreen(
                 IconButton(onClick = {
                     viewModel.toggleDesktopMode()
                     webViewRef?.let { wv ->
-                        wv.settings.userAgentString = if (!state.desktopMode) desktopUa else mobileUa
+                        wv.settings.userAgentString = if (viewModel.uiState.value.desktopMode) desktopUa else mobileUa
                         wv.reload()
                     }
                 }) {
@@ -225,6 +230,7 @@ fun BrowserScreen(
                             this.settings.useWideViewPort = true
                             this.settings.loadWithOverviewMode = true
                             this.settings.userAgentString = mobileUa
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
                             webChromeClient = object : WebChromeClient() {
                                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -239,6 +245,31 @@ fun BrowserScreen(
                             webViewClient = object : WebViewClient() {
                                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                     if (!url.isNullOrBlank()) viewModel.onPageStarted(url)
+                                }
+
+                                // Facebook pushes fb:// and intent:// links that WebView cannot load.
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?
+                                ): Boolean {
+                                    val uri = request?.url ?: return false
+                                    if (uri.scheme == "http" || uri.scheme == "https") return false
+                                    if (uri.scheme == "intent") {
+                                        runCatching {
+                                            Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
+                                                .getStringExtra("browser_fallback_url")
+                                        }.getOrNull()
+                                            ?.takeIf { it.startsWith("https://") }
+                                            ?.let { view?.loadUrl(it) }
+                                    }
+                                    return true
+                                }
+
+                                // Single-page sites change the URL without a page load.
+                                override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                                    if (!url.isNullOrBlank() && url != viewModel.uiState.value.currentUrl) {
+                                        viewModel.onUrlChanged(url)
+                                    }
                                 }
 
                                 override fun shouldInterceptRequest(
@@ -260,7 +291,7 @@ fun BrowserScreen(
                                 }
                             }
 
-                            loadUrl(state.currentUrl)
+                            loadUrl(viewModel.uiState.value.currentUrl)
                             webViewRef = this
                         }
                     }

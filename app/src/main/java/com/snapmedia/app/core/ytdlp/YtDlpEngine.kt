@@ -1,6 +1,12 @@
 package com.snapmedia.app.core.ytdlp
 
 import android.content.Context
+import com.snapmedia.app.R
+import com.snapmedia.app.core.util.UrlUtils
+import android.net.Uri
+import android.webkit.CookieManager
+import com.yausername.youtubedl_android.YoutubeDLException
+import java.util.concurrent.atomic.AtomicInteger
 import com.snapmedia.app.core.model.AppSettings
 import com.snapmedia.app.core.model.DownloadRequestSpec
 import com.snapmedia.app.core.model.MediaInfo
@@ -41,6 +47,54 @@ class YtDlpEngine(private val appContext: Context) {
         }
     }
 
+    private val prefs = appContext.getSharedPreferences("engine", Context.MODE_PRIVATE)
+    private val updateMutex = Mutex()
+    private val running = AtomicInteger(0)
+
+    /** The bundled yt-dlp ages quickly and sites (YouTube above all) then fail. */
+    private suspend fun autoUpdate(force: Boolean = false): Boolean = updateMutex.withLock {
+        val age = System.currentTimeMillis() - prefs.getLong("last_update", 0L)
+        // Never replace yt-dlp while a process is using it; throttle forced retries too.
+        if (running.get() > 0 || age < if (force) 600_000L else 86_400_000L) return@withLock false
+        runCatching {
+            YoutubeDL.getInstance().updateYoutubeDL(appContext, YoutubeDL.UpdateChannel.STABLE)
+            prefs.edit().putLong("last_update", System.currentTimeMillis()).apply()
+        }.isSuccess
+    }
+
+    private suspend fun <T> resilient(block: () -> T): T {
+        ensureInitialized()
+        autoUpdate()
+        suspend fun attempt(): T {
+            updateMutex.withLock { running.incrementAndGet() }
+            return try { block() } finally { running.decrementAndGet() }
+        }
+        return try {
+            attempt()
+        } catch (e: YoutubeDLException) {
+            if (autoUpdate(force = true)) attempt() else throw e
+        }
+    }
+
+    /** Hands the in-app browser session to yt-dlp (login-gated and bot-checked videos). */
+    private fun <T> withCookies(url: String, request: YoutubeDLRequest, block: () -> T): T {
+        var file: File? = null
+        runCatching {
+            val host = Uri.parse(url).host.orEmpty().lowercase()
+            val domain = listOf("youtube.com", "facebook.com", "instagram.com", "x.com", "tiktok.com")
+                .firstOrNull { host == it || host.endsWith(".$it") } ?: return@runCatching
+            val cookies = CookieManager.getInstance().getCookie("https://www.$domain") ?: return@runCatching
+            val expiry = System.currentTimeMillis() / 1000 + 86_400
+            file = File.createTempFile("cookies", ".txt", appContext.cacheDir).apply {
+                writeText("# Netscape HTTP Cookie File\n" + cookies.split("; ").joinToString("") {
+                    ".$domain\tTRUE\t/\tTRUE\t$expiry\t${it.substringBefore('=')}\t${it.substringAfter('=', "")}\n"
+                })
+            }
+            request.addOption("--cookies", file!!.absolutePath)
+        }
+        return try { block() } finally { file?.delete() }
+    }
+
     suspend fun getVersion(): String = withContext(Dispatchers.IO) {
         runCatching {
             ensureInitialized()
@@ -65,6 +119,7 @@ class YtDlpEngine(private val appContext: Context) {
     }
 
     suspend fun inspectUrl(url: String): MediaInfo = withContext(Dispatchers.IO) {
+        require(!UrlUtils.isFeedPage(url)) { appContext.getString(R.string.error_not_video) }
         ensureInitialized()
         val request = YoutubeDLRequest(url).apply {
             addOption("--dump-single-json")
@@ -72,7 +127,9 @@ class YtDlpEngine(private val appContext: Context) {
             addOption("--flat-playlist")
             addOption("--socket-timeout", "20")
         }
-        val response = YoutubeDL.getInstance().execute(request = request)
+        val response = resilient {
+            withCookies(url, request) { YoutubeDL.getInstance().execute(request = request) }
+        }
         val raw = response.out.trim()
         require(raw.isNotEmpty()) { "No metadata returned for this URL" }
         YtDlpJsonParser.parseSingleInfo(raw, url)
@@ -86,7 +143,7 @@ class YtDlpEngine(private val appContext: Context) {
             addOption("--no-warnings")
             addOption("--socket-timeout", "20")
         }
-        val response = YoutubeDL.getInstance().execute(request = request)
+        val response = resilient { YoutubeDL.getInstance().execute(request = request) }
         val raw = response.out.trim()
         if (raw.isEmpty()) return@withContext emptyList()
         YtDlpJsonParser.parseSearchResults(raw)
@@ -97,8 +154,9 @@ class YtDlpEngine(private val appContext: Context) {
         workDir: File,
         settings: AppSettings,
         processId: String,
-        onProgress: (percent: Float, etaSeconds: Long, speed: String?) -> Unit
+        onProgress: (percent: Float, etaSeconds: Long, speed: String?, processing: Boolean) -> Unit
     ): File = withContext(Dispatchers.IO) {
+        require(!UrlUtils.isFeedPage(spec.url)) { appContext.getString(R.string.error_not_video) }
         ensureInitialized()
         val safeBase = FormatUtils.sanitizeFileName(spec.title)
         val outputTemplate = "${workDir.absolutePath}/$safeBase.%(ext)s"
@@ -138,9 +196,13 @@ class YtDlpEngine(private val appContext: Context) {
                 addOption("--embed-subs")
             }
 
-            if (settings.useAria2c && isAria2cAvailable) {
+            addOption("--concurrent-fragments", "4")
+
+            // aria2c is often rejected by YouTube (403), so it is used elsewhere only.
+            val isYouTube = spec.url.contains("youtube.com") || spec.url.contains("youtu.be")
+            if (settings.useAria2c && isAria2cAvailable && !isYouTube) {
                 addOption("--downloader", "libaria2c.so")
-                addOption("--downloader-args", "aria2c:-x 8 -k 1M -s 8")
+                addOption("--downloader-args", "aria2c:-x 8 -k 1M -s 8 --summary-interval=1")
             }
 
             // Append optional user-defined yt-dlp flags
@@ -161,14 +223,19 @@ class YtDlpEngine(private val appContext: Context) {
             }
         }
 
-        YoutubeDL.getInstance().execute(
-            request = request,
-            processId = processId,
-            callback = { progress, etaInSeconds, line ->
-                val speed = FormatUtils.parseSpeedFromLogLine(line)
-                onProgress(progress.coerceIn(0f, 100f), etaInSeconds, speed)
+        val tracker = ProgressTracker()
+        resilient {
+            withCookies(spec.url, request) {
+                YoutubeDL.getInstance().execute(
+                    request = request,
+                    processId = processId,
+                    callback = { _, eta, line ->
+                        tracker.onLine(line.trim())
+                        onProgress(tracker.percent, eta.coerceAtLeast(0L), tracker.speed, tracker.isProcessing)
+                    }
+                )
             }
-        )
+        }
 
         val ignoredExts = setOf("part", "ytdl", "temp", "jpg", "jpeg", "png", "webp", "vtt", "srt", "ass")
         val downloadedFile = workDir.listFiles()

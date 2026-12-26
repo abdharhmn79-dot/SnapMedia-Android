@@ -57,6 +57,21 @@ class DownloadRepository(
         ytDlpEngine.cancel(taskId)
         scheduler.cancel(taskId)
         downloadDao.markStatusWithError(taskId, DownloadStatus.CANCELED.name, null)
+        StorageUtils.getWorkDir(context, taskId).deleteRecursively()
+    }
+
+    /** Status is written first so the stopping worker keeps the partial files. */
+    suspend fun pause(taskId: String) {
+        downloadDao.markStatusWithError(taskId, DownloadStatus.PAUSED.name, null)
+        ytDlpEngine.cancel(taskId)
+        scheduler.cancel(taskId)
+    }
+
+    suspend fun resume(taskId: String) {
+        val existing = downloadDao.getById(taskId) ?: return
+        // Keeps the progress; yt-dlp continues from the .part files.
+        downloadDao.updateProgress(taskId, DownloadStatus.QUEUED.name, existing.progress, null, 0L)
+        scheduler.enqueue(taskId, wifiOnly = settingsDataStore.current().wifiOnly)
     }
 
     suspend fun retry(taskId: String) {
@@ -79,6 +94,7 @@ class DownloadRepository(
         if (deleteFile) {
             StorageUtils.deleteStoredMedia(context, existing?.filePath)
         }
+        StorageUtils.getWorkDir(context, taskId).deleteRecursively()
         downloadDao.deleteById(taskId)
     }
 
