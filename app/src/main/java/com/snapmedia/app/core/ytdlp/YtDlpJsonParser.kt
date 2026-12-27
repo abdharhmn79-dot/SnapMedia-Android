@@ -52,9 +52,13 @@ object YtDlpJsonParser {
             .mapNotNull { el -> runCatching { parseFormat(el.jsonObject) }.getOrNull() }
 
         val videoFormats = allFormats
-            .filter { !it.vcodec.isNullOrBlank() && it.vcodec != "none" && it.height > 0 }
+            // Some sites (Facebook) omit the codec, and their "sd"/"hd" files omit the size too.
+            .filter {
+                it.vcodec != "none" && !it.isAudioOnly && it.ext != "mhtml" &&
+                    (it.height > 0 || it.formatId == "sd" || it.formatId == "hd")
+            }
             .sortedWith(compareByDescending<FormatOption> { it.height }.thenByDescending { it.fps }.thenByDescending { it.tbrKbps })
-            .distinctBy { "${it.height}-${it.ext}-${it.fps}" }
+            .distinctBy { "${it.height}-${it.ext}-${it.fps}-${it.tbrKbps.toInt()}-${it.fileSizeBytes}" }
 
         val audioFormats = allFormats
             .filter { it.isAudioOnly }
@@ -127,9 +131,11 @@ object YtDlpJsonParser {
         val abr = obj.doubleOrNull("abr") ?: 0.0
         val tbr = obj.doubleOrNull("tbr") ?: 0.0
         val note = obj.stringOrNull("format_note")
+        val side = if (width > 0 && height > 0) minOf(width, height) else height
         val resolution = when {
-            height > 0 && fps >= 50 -> "${height}p${fps}"
-            height > 0 -> "${height}p"
+            side > 0 && fps >= 50 -> "${side}p${fps}"
+            side > 0 -> "${side}p"
+            formatId == "sd" || formatId == "hd" -> formatId.uppercase()
             abr > 0 -> "${abr.toInt()} kbps"
             !note.isNullOrBlank() -> note
             else -> formatId

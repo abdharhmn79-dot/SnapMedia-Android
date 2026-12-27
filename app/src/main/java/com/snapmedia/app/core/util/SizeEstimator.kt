@@ -30,9 +30,9 @@ object SizeEstimator {
     fun video(info: MediaInfo, f: FormatOption): Long = parts(info, f).let { it.first + it.second }
 
     fun presetStream(info: MediaInfo, preset: VideoQualityPreset): FormatOption? {
-        val fit = info.videoFormats.filter { preset.maxHeight == null || it.height <= preset.maxHeight }
-        val top = fit.maxOfOrNull { it.height } ?: return null
-        val best = fit.filter { it.height == top }
+        val fit = info.videoFormats.filter { preset.maxHeight == null || it.quality <= preset.maxHeight }
+        val top = fit.maxOfOrNull { it.quality } ?: return null
+        val best = fit.filter { it.quality == top }
         return best.firstOrNull { it.ext == "mp4" } ?: best.first()
     }
 

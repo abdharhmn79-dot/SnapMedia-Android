@@ -62,9 +62,9 @@ class YtDlpEngine(private val appContext: Context) {
         }.isSuccess
     }
 
-    private suspend fun <T> resilient(block: () -> T): T {
+    private suspend fun <T> resilient(updateFirst: Boolean = true, block: () -> T): T {
         ensureInitialized()
-        autoUpdate()
+        if (updateFirst) autoUpdate()
         suspend fun attempt(): T {
             updateMutex.withLock { running.incrementAndGet() }
             return try { block() } finally { running.decrementAndGet() }
@@ -94,6 +94,9 @@ class YtDlpEngine(private val appContext: Context) {
         }
         return try { block() } finally { file?.delete() }
     }
+
+    /** Metadata from the quality sheet, reused so a download does not read the page twice. */
+    private fun infoFile(url: String) = File(appContext.cacheDir, "info_${url.hashCode()}.json")
 
     suspend fun getVersion(): String = withContext(Dispatchers.IO) {
         runCatching {
@@ -132,7 +135,9 @@ class YtDlpEngine(private val appContext: Context) {
         }
         val raw = response.out.trim()
         require(raw.isNotEmpty()) { "No metadata returned for this URL" }
-        YtDlpJsonParser.parseSingleInfo(raw, url)
+        YtDlpJsonParser.parseSingleInfo(raw, url).also { info ->
+            if (!info.isPlaylist) runCatching { infoFile(info.url).writeText(raw) }
+        }
     }
 
     suspend fun search(query: String, limit: Int = 20): List<PlaylistEntry> = withContext(Dispatchers.IO) {
@@ -162,7 +167,8 @@ class YtDlpEngine(private val appContext: Context) {
         val safeBase = FormatUtils.sanitizeFileName(spec.title)
         val outputTemplate = "${workDir.absolutePath}/$safeBase.%(ext)s"
 
-        val request = YoutubeDLRequest(spec.url).apply {
+        fun buildRequest(info: File?) = YoutubeDLRequest(spec.url).apply {
+            info?.let { addOption("--load-info-json", it.absolutePath) }
             addOption("--continue")
             addOption("--part")
             addOption("--no-mtime")
@@ -227,18 +233,35 @@ class YtDlpEngine(private val appContext: Context) {
         }
 
         val tracker = ProgressTracker(start = startPercent)
-        resilient {
-            withCookies(spec.url, request) {
-                YoutubeDL.getInstance().execute(
-                    request = request,
-                    processId = processId,
-                    callback = { _, eta, line ->
-                        tracker.onLine(line.trim())
-                        onProgress(tracker.percent, eta.coerceAtLeast(0L), tracker.speed, tracker.isProcessing)
-                    }
-                )
+        fun execute(request: YoutubeDLRequest) = withCookies(spec.url, request) {
+            YoutubeDL.getInstance().execute(
+                request = request,
+                processId = processId,
+                callback = { _, eta, line ->
+                    tracker.onLine(line.trim())
+                    onProgress(tracker.percent, eta.coerceAtLeast(0L), tracker.speed, tracker.isProcessing)
+                }
+            )
+        }
+
+        // Media links expire, so saved metadata is only trusted for 30 minutes.
+        val saved = infoFile(spec.url).takeIf {
+            it.exists() && System.currentTimeMillis() - it.lastModified() < 30 * 60_000L
+        }
+        var done = false
+        if (saved != null) {
+            updateMutex.withLock { running.incrementAndGet() }
+            try {
+                execute(buildRequest(saved))
+                done = true
+            } catch (e: YoutubeDLException) {
+                saved.delete() // fall back to reading the page again
+            } finally {
+                running.decrementAndGet()
             }
         }
+        // No yt-dlp update before a download; a failure still forces one and retries.
+        if (!done) resilient(updateFirst = false) { execute(buildRequest(null)) }
 
         val ignoredExts = setOf("part", "ytdl", "temp", "jpg", "jpeg", "png", "webp", "vtt", "srt", "ass")
         val downloadedFile = workDir.listFiles()

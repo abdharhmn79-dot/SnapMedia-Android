@@ -59,7 +59,13 @@ data class FormatOption(
     val sizeIsApprox: Boolean = false
 ) {
     val isVideoOnly: Boolean
-        get() = !vcodec.isNullOrBlank() && vcodec != "none" && (acodec.isNullOrBlank() || acodec == "none")
+        get() = vcodec != "none" && (
+            (!vcodec.isNullOrBlank() && (acodec.isNullOrBlank() || acodec == "none")) ||
+                (vcodec.isNullOrBlank() && acodec == "none" && height > 0))
+
+    /** The "p" number sites show: the short side, so a 1080x1920 reel is 1080p. */
+    val quality: Int
+        get() = if (width > 0 && height > 0) minOf(width, height) else height
 
     val isAudioOnly: Boolean
         get() = (vcodec.isNullOrBlank() || vcodec == "none") && !acodec.isNullOrBlank() && acodec != "none"

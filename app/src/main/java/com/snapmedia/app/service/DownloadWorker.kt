@@ -82,7 +82,11 @@ class DownloadWorker(
             val downloadedFile = coroutineScope {
                 val writer = launch {
                     for (p in updates) {
-                        val status = if (p.processing) DownloadStatus.MERGING else DownloadStatus.DOWNLOADING
+                        val status = when {
+                            p.processing -> DownloadStatus.MERGING
+                            p.percent <= 0f -> DownloadStatus.PREPARING
+                            else -> DownloadStatus.DOWNLOADING
+                        }
                         dao.updateProgress(taskId, status.name, p.percent, p.speed, p.eta)
                         val text = listOfNotNull("${p.percent.toInt()}%", p.speed,
                             FormatUtils.formatEta(p.eta).ifBlank { null }).joinToString(" • ")

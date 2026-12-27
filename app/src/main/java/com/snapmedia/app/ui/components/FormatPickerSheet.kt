@@ -108,10 +108,15 @@ private fun SingleMediaPickerContent(
     defaultAudioFormat: AudioFormatPreset,
     onDownload: (DownloadRequestSpec) -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Video, 1 = Audio
-    var selectedPreset by remember { mutableStateOf(defaultVideoQuality) }
-    var selectedSpecificFormat by remember { mutableStateOf<FormatOption?>(null) }
-    var selectedAudio by remember { mutableStateOf(defaultAudioFormat) }
+    // Every variant the site offers, smallest first; identical-looking ones are merged.
+    val videos = remember(mediaInfo) {
+        mediaInfo.videoFormats
+            .sortedWith(compareBy<FormatOption> { it.quality }.thenBy { SizeEstimator.video(mediaInfo, it) })
+            .distinctBy {
+                val size = SizeEstimator.video(mediaInfo, it)
+                if (size > 0) "${it.quality}-${size / 104858}" else it.formatId
+            }
+    }
     var embedSubtitles by remember { mutableStateOf(false) }
     val unknown = stringResource(R.string.size_unknown)
     val muxedText = stringResource(R.string.video_audio)
@@ -168,152 +173,120 @@ private fun SingleMediaPickerContent(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        TabRow(selectedTabIndex = selectedTab) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                selectedContentColor = MaterialTheme.colorScheme.primary,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                text = { Text(stringResource(R.string.tab_video)) },
-                icon = { Icon(Icons.Default.VideoFile, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        fun spec(type: MediaType, selector: String, ext: String, label: String, size: Long) =
+            DownloadRequestSpec(
+                url = mediaInfo.url,
+                title = mediaInfo.title,
+                uploader = mediaInfo.uploader,
+                thumbnailUrl = mediaInfo.thumbnailUrl,
+                durationSec = mediaInfo.durationSec,
+                mediaType = type,
+                formatSelector = selector,
+                outputExt = ext,
+                qualityLabel = label,
+                embedSubtitles = type == MediaType.VIDEO && embedSubtitles,
+                sizeBytes = size
             )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                selectedContentColor = MaterialTheme.colorScheme.secondary,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                text = { Text(stringResource(R.string.tab_audio)) },
-                icon = { Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(18.dp)) }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
+        val videoColor = MaterialTheme.colorScheme.primary
+        val audioColor = MaterialTheme.colorScheme.secondary
 
         LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (selectedTab == 0) {
-                items(VideoQualityPreset.entries) { preset ->
-                    val isSelected = selectedSpecificFormat == null && selectedPreset == preset
-                    SelectableFormatRow(
-                        title = preset.label,
-                        subtitle = "MP4 • " + preset.badge +
-                            breakdown(mediaInfo, SizeEstimator.presetStream(mediaInfo, preset)),
-                        size = SizeEstimator.label(SizeEstimator.preset(mediaInfo, preset), unknown),
-                        accent = MaterialTheme.colorScheme.primary,
-                        selected = isSelected,
-                        onClick = {
-                            selectedSpecificFormat = null
-                            selectedPreset = preset
+            item { SectionTitle(stringResource(R.string.tab_audio), audioColor) }
+            items(AudioFormatPreset.entries.chunked(2)) { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { preset ->
+                        val size = SizeEstimator.audio(mediaInfo, preset)
+                        FormatCard(preset.label, SizeEstimator.label(size, unknown), audioColor, Modifier.weight(1f)) {
+                            onDownload(
+                                spec(MediaType.AUDIO, FormatUtils.buildAudioFormatSelector(),
+                                    preset.ytDlpExt, preset.label, size)
+                                    .copy(audioBitrateKbps = preset.bitrateKbps)
+                            )
                         }
-                    )
-                }
-                if (mediaInfo.videoFormats.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.source_streams),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
-                        )
                     }
-                    items(mediaInfo.videoFormats.take(12), key = { it.formatId }) { fmt ->
-                        val isSelected = selectedSpecificFormat?.formatId == fmt.formatId
-                        SelectableFormatRow(
-                            title = "${fmt.resolutionLabel} (${fmt.ext.uppercase()})",
-                            subtitle = (if (fmt.isMuxed) muxedText else mergeText) + breakdown(mediaInfo, fmt),
-                            size = SizeEstimator.label(SizeEstimator.video(mediaInfo, fmt), unknown, SizeEstimator.isExact(fmt)),
-                            accent = MaterialTheme.colorScheme.primary,
-                            selected = isSelected,
-                            onClick = { selectedSpecificFormat = fmt }
-                        )
+                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+            item { SectionTitle(stringResource(R.string.tab_video), videoColor) }
+            if (videos.isEmpty()) {
+                // The site listed no formats: offer the fixed presets instead.
+                items(VideoQualityPreset.entries) { preset ->
+                    val size = SizeEstimator.preset(mediaInfo, preset)
+                    FormatCard(preset.label, SizeEstimator.label(size, unknown), videoColor, Modifier.fillMaxWidth()) {
+                        onDownload(spec(MediaType.VIDEO, FormatUtils.buildVideoFormatSelector(preset),
+                            "mp4", preset.label, size))
                     }
                 }
-            } else {
-                items(AudioFormatPreset.entries) { preset ->
-                    SelectableFormatRow(
-                        title = preset.label,
-                        subtitle = preset.ytDlpExt.uppercase(),
-                        size = SizeEstimator.label(SizeEstimator.audio(mediaInfo, preset), unknown),
-                        accent = MaterialTheme.colorScheme.secondary,
-                        selected = selectedAudio == preset,
-                        onClick = { selectedAudio = preset }
-                    )
+            }
+            items(videos.chunked(2)) { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { fmt ->
+                        val size = SizeEstimator.video(mediaInfo, fmt)
+                        val title = fmt.resolutionLabel + if (fmt.quality >= 1080) "  HD" else ""
+                        FormatCard(title, SizeEstimator.label(size, unknown, SizeEstimator.isExact(fmt)),
+                            videoColor, Modifier.weight(1f)) {
+                            onDownload(spec(MediaType.VIDEO,
+                                FormatUtils.buildSpecificVideoSelector(fmt.formatId, fmt.isVideoOnly),
+                                "mp4", fmt.resolutionLabel, size))
+                        }
+                    }
+                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
 
-        if (selectedTab == 0) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { embedSubtitles = !embedSubtitles }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(checked = embedSubtitles, onCheckedChange = { embedSubtitles = it })
-                Text(
-                    text = stringResource(R.string.embed_subtitles),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Button(
-            onClick = {
-                val spec = if (selectedTab == 1) {
-                    DownloadRequestSpec(
-                        url = mediaInfo.url,
-                        title = mediaInfo.title,
-                        uploader = mediaInfo.uploader,
-                        thumbnailUrl = mediaInfo.thumbnailUrl,
-                        durationSec = mediaInfo.durationSec,
-                        mediaType = MediaType.AUDIO,
-                        formatSelector = FormatUtils.buildAudioFormatSelector(),
-                        outputExt = selectedAudio.ytDlpExt,
-                        qualityLabel = selectedAudio.label,
-                        audioBitrateKbps = selectedAudio.bitrateKbps,
-                        embedSubtitles = false,
-                        sizeBytes = SizeEstimator.audio(mediaInfo, selectedAudio)
-                    )
-                } else {
-                    val exact = selectedSpecificFormat
-                    val selector = if (exact != null) {
-                        FormatUtils.buildSpecificVideoSelector(exact.formatId, exact.isVideoOnly)
-                    } else {
-                        FormatUtils.buildVideoFormatSelector(selectedPreset)
-                    }
-                    DownloadRequestSpec(
-                        url = mediaInfo.url,
-                        title = mediaInfo.title,
-                        uploader = mediaInfo.uploader,
-                        thumbnailUrl = mediaInfo.thumbnailUrl,
-                        durationSec = mediaInfo.durationSec,
-                        mediaType = MediaType.VIDEO,
-                        formatSelector = selector,
-                        outputExt = "mp4",
-                        qualityLabel = exact?.resolutionLabel ?: selectedPreset.label,
-                        embedSubtitles = embedSubtitles,
-                        sizeBytes = exact?.let { SizeEstimator.video(mediaInfo, it) }
-                            ?: SizeEstimator.preset(mediaInfo, selectedPreset)
-                    )
-                }
-                onDownload(spec)
-            },
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
-            shape = RoundedCornerShape(14.dp)
+                .clickable { embedSubtitles = !embedSubtitles }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Download, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(stringResource(R.string.start_download), fontWeight = FontWeight.Bold)
+            Checkbox(checked = embedSubtitles, onCheckedChange = { embedSubtitles = it })
+            Text(
+                text = stringResource(R.string.embed_subtitles),
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, color: androidx.compose.ui.graphics.Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = color,
+        modifier = Modifier.padding(top = 4.dp)
+    )
+}
+
+/** One tap on a card starts that download. */
+@Composable
+private fun FormatCard(
+    title: String,
+    size: String,
+    accent: androidx.compose.ui.graphics.Color,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(accent.copy(alpha = 0.1f))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(size, style = MaterialTheme.typography.bodySmall, color = accent)
+        }
+        Icon(Icons.Default.Download, contentDescription = stringResource(R.string.start_download), tint = accent)
     }
 }
 
