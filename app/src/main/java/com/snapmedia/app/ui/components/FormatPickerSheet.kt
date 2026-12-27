@@ -113,6 +113,9 @@ private fun SingleMediaPickerContent(
     var selectedSpecificFormat by remember { mutableStateOf<FormatOption?>(null) }
     var selectedAudio by remember { mutableStateOf(defaultAudioFormat) }
     var embedSubtitles by remember { mutableStateOf(false) }
+    val unknown = stringResource(R.string.size_unknown)
+    val muxedText = stringResource(R.string.video_audio)
+    val mergeText = stringResource(R.string.video_best_audio)
 
     Column(
         modifier = Modifier
@@ -169,12 +172,16 @@ private fun SingleMediaPickerContent(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 text = { Text(stringResource(R.string.tab_video)) },
                 icon = { Icon(Icons.Default.VideoFile, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
+                selectedContentColor = MaterialTheme.colorScheme.secondary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 text = { Text(stringResource(R.string.tab_audio)) },
                 icon = { Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
@@ -185,7 +192,7 @@ private fun SingleMediaPickerContent(
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 310.dp),
+                .weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (selectedTab == 0) {
@@ -193,8 +200,10 @@ private fun SingleMediaPickerContent(
                     val isSelected = selectedSpecificFormat == null && selectedPreset == preset
                     SelectableFormatRow(
                         title = preset.label,
-                        subtitle = "MP4 • " + SizeEstimator.label(SizeEstimator.preset(mediaInfo, preset)),
-                        badge = preset.badge,
+                        subtitle = "MP4 • " + preset.badge +
+                            breakdown(mediaInfo, SizeEstimator.presetStream(mediaInfo, preset)),
+                        size = SizeEstimator.label(SizeEstimator.preset(mediaInfo, preset), unknown),
+                        accent = MaterialTheme.colorScheme.primary,
                         selected = isSelected,
                         onClick = {
                             selectedSpecificFormat = null
@@ -205,7 +214,7 @@ private fun SingleMediaPickerContent(
                 if (mediaInfo.videoFormats.isNotEmpty()) {
                     item {
                         Text(
-                            text = "Exact Source Streams",
+                            text = stringResource(R.string.source_streams),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
@@ -215,11 +224,9 @@ private fun SingleMediaPickerContent(
                         val isSelected = selectedSpecificFormat?.formatId == fmt.formatId
                         SelectableFormatRow(
                             title = "${fmt.resolutionLabel} (${fmt.ext.uppercase()})",
-                            subtitle = buildString {
-                                append(if (fmt.isMuxed) "Video+Audio" else "Video + Best Audio")
-                                append(" • " + SizeEstimator.label(SizeEstimator.video(mediaInfo, fmt)))
-                            },
-                            badge = if (fmt.height >= 1080) "HD" else fmt.ext.uppercase(),
+                            subtitle = (if (fmt.isMuxed) muxedText else mergeText) + breakdown(mediaInfo, fmt),
+                            size = SizeEstimator.label(SizeEstimator.video(mediaInfo, fmt), unknown, SizeEstimator.isExact(fmt)),
+                            accent = MaterialTheme.colorScheme.primary,
                             selected = isSelected,
                             onClick = { selectedSpecificFormat = fmt }
                         )
@@ -229,8 +236,9 @@ private fun SingleMediaPickerContent(
                 items(AudioFormatPreset.entries) { preset ->
                     SelectableFormatRow(
                         title = preset.label,
-                        subtitle = SizeEstimator.label(SizeEstimator.audio(mediaInfo, preset)),
-                        badge = preset.ytDlpExt.uppercase(),
+                        subtitle = preset.ytDlpExt.uppercase(),
+                        size = SizeEstimator.label(SizeEstimator.audio(mediaInfo, preset), unknown),
+                        accent = MaterialTheme.colorScheme.secondary,
                         selected = selectedAudio == preset,
                         onClick = { selectedAudio = preset }
                     )
@@ -370,7 +378,7 @@ private fun PlaylistPickerContent(
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 320.dp),
+                .weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             items(mediaInfo.playlistEntries, key = { it.id }) { entry ->
@@ -455,11 +463,25 @@ private fun PlaylistPickerContent(
     }
 }
 
+/** Second line "video X + audio Y" under rows whose total is made of two streams. */
+@Composable
+private fun breakdown(info: MediaInfo, format: FormatOption?): String {
+    val stream = format ?: return ""
+    val (video, audio) = SizeEstimator.parts(info, stream)
+    if (audio <= 0) return ""
+    return "\n" + stringResource(
+        R.string.size_breakdown,
+        SizeEstimator.label(video, "", stream.fileSizeBytes > 0 && !stream.sizeIsApprox),
+        SizeEstimator.label(audio, "")
+    )
+}
+
 @Composable
 private fun SelectableFormatRow(
     title: String,
     subtitle: String,
-    badge: String,
+    size: String,
+    accent: androidx.compose.ui.graphics.Color,
     selected: Boolean,
     onClick: () -> Unit
 ) {
@@ -491,16 +513,17 @@ private fun SelectableFormatRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f))
+                    .background(accent.copy(alpha = 0.16f))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = badge,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
+                    text = size,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accent,
                     fontWeight = FontWeight.Bold
                 )
             }

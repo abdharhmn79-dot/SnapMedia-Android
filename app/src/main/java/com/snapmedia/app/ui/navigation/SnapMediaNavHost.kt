@@ -1,5 +1,6 @@
 package com.snapmedia.app.ui.navigation
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -88,9 +89,11 @@ fun SnapMediaNavHost(
         }
     }
 
+    var browserFullPage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+
     Scaffold(
         bottomBar = {
-            if (showBottomBar) {
+            if (showBottomBar && !browserFullPage) {
                 Column {
                     MiniAudioPlayerBar(
                         state = miniPlayerState,
@@ -118,6 +121,7 @@ fun SnapMediaNavHost(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             composable(Screen.Home.route) {
                 val vm: HomeViewModel = viewModel(
@@ -151,6 +155,7 @@ fun SnapMediaNavHost(
                     )
                 )
                 BrowserScreen(
+                    onFullPageChange = { browserFullPage = it },
                     viewModel = vm,
                     settings = settings,
                     initialUrl = browserInitialUrl,

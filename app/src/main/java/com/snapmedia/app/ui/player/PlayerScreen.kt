@@ -96,6 +96,7 @@ fun PlayerScreen(
     }
 
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         containerColor = Color.Black,
         topBar = {
             TopAppBar(

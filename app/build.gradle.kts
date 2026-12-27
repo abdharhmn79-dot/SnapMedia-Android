@@ -58,9 +58,11 @@ android {
             }
         }
         debug {
+            // Same key on every CI run, so a new APK installs over the old one.
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            isDebuggable = true
+            isDebuggable = false // Compose is much slower when debuggable; CI ships this APK.
         }
     }
 

@@ -1,5 +1,23 @@
 package com.snapmedia.app.ui.browser
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlin.math.roundToInt
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.content.Intent
@@ -72,13 +90,15 @@ import com.snapmedia.app.ui.components.FormatPickerSheet
 import java.io.ByteArrayInputStream
 
 @SuppressLint("SetJavaScriptEnabled")
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun BrowserScreen(
     viewModel: BrowserViewModel,
     settings: AppSettings,
     initialUrl: String?,
     onConsumeInitialUrl: () -> Unit,
-    onGoToDownloads: () -> Unit
+    onGoToDownloads: () -> Unit,
+    onFullPageChange: (Boolean) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
@@ -87,14 +107,6 @@ fun BrowserScreen(
     var showBookmarks by remember { mutableStateOf(false) }
     var showSniffedDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(initialUrl) {
-        if (!initialUrl.isNullOrBlank()) {
-            viewModel.navigateTo(initialUrl)
-            webViewRef?.loadUrl(UrlUtils.normalizeBrowserInput(initialUrl))
-            onConsumeInitialUrl()
-        }
-    }
-
     LaunchedEffect(state.message) {
         state.message?.let { msg ->
             snackbarHostState.showSnackbar(msg)
@@ -102,8 +114,31 @@ fun BrowserScreen(
         }
     }
 
-    val mobileUa = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+    val uaContext = androidx.compose.ui.platform.LocalContext.current
+    val mobileUa = remember {
+        android.webkit.WebSettings.getDefaultUserAgent(uaContext)
+            .replace("; wv", "").replace(Regex("Version/[\\d.]+ "), "")
+    }
     val desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+
+    fun uaFor(url: String): String {
+        val host = android.net.Uri.parse(url).host.orEmpty()
+        val facebook = host == "facebook.com" || host.endsWith(".facebook.com")
+        return if (facebook || viewModel.uiState.value.desktopMode) desktopUa else mobileUa
+    }
+    fun WebView.open(url: String) {
+        val target = url.replace("://m.facebook.com", "://www.facebook.com")
+        settings.userAgentString = uaFor(target)
+        loadUrl(target)
+    }
+
+    LaunchedEffect(initialUrl) {
+        if (!initialUrl.isNullOrBlank()) {
+            viewModel.navigateTo(initialUrl)
+            webViewRef?.open(UrlUtils.normalizeBrowserInput(initialUrl))
+            onConsumeInitialUrl()
+        }
+    }
 
     BackHandler(enabled = webViewRef?.canGoBack() == true) { webViewRef?.goBack() }
 
@@ -134,10 +169,39 @@ fun BrowserScreen(
         }
     }
 
+    var fullPage by remember { mutableStateOf(false) }
+    val window = generateSequence(androidx.compose.ui.platform.LocalContext.current) {
+        (it as? android.content.ContextWrapper)?.baseContext
+    }.filterIsInstance<android.app.Activity>().firstOrNull()?.window
+    androidx.compose.runtime.DisposableEffect(fullPage) {
+        val bars = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
+        val types = androidx.core.view.WindowInsetsCompat.Type.systemBars()
+        bars?.systemBarsBehavior =
+            androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (fullPage) bars?.hide(types)
+        onFullPageChange(fullPage)
+        onDispose {
+            if (fullPage) {
+                bars?.show(types)
+                onFullPageChange(false)
+            }
+        }
+    }
+    var loadFailed by remember { mutableStateOf(false) }
+    var addressFocused by remember { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    var fabY by remember { mutableFloatStateOf(0f) }
+    val fabLimit = with(androidx.compose.ui.platform.LocalDensity.current) { 240.dp.toPx() }
+    val fabDrag = rememberDraggableState { fabY = (fabY + it).coerceIn(-fabLimit, 0f) }
+
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            FloatingActionButton(
+                modifier = Modifier
+                    .offset { IntOffset(0, fabY.roundToInt()) }
+                    .draggable(fabDrag, Orientation.Vertical),
                 onClick = {
                     if (state.detectedMediaUrls.isNotEmpty() && !UrlUtils.isVideoPageCandidate(state.currentUrl)) {
                         showSniffedDialog = true
@@ -145,7 +209,7 @@ fun BrowserScreen(
                         viewModel.extractUrl(state.currentUrl)
                     }
                 },
-                icon = {
+                content = {
                     if (state.isExtracting) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
@@ -160,11 +224,10 @@ fun BrowserScreen(
                                 }
                             }
                         ) {
-                            Icon(Icons.Default.Download, contentDescription = "Download")
+                            Icon(Icons.Default.Download, contentDescription = stringResource(R.string.download_now))
                         }
                     }
                 },
-                text = { Text(stringResource(R.string.download_now)) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             )
@@ -175,78 +238,78 @@ fun BrowserScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Address bar + actions
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = state.addressInput,
-                    onValueChange = viewModel::onAddressChanged,
-                    placeholder = { Text(stringResource(R.string.browser_url_hint)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(
-                        onGo = {
-                            val normalized = UrlUtils.normalizeBrowserInput(state.addressInput)
-                            viewModel.navigateTo(normalized)
-                            webViewRef?.loadUrl(normalized)
-                        }
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { showBookmarks = true }) {
-                    Icon(Icons.Default.Bookmarks, contentDescription = stringResource(R.string.bookmarks))
-                }
+            val load: (String) -> Unit = { input ->
+                val url = UrlUtils.normalizeBrowserInput(input)
+                viewModel.navigateTo(url)
+                focusManager.clearFocus()
+                webViewRef?.open(url)
             }
-
-            // Browser controls bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+            var menuOpen by remember { mutableStateOf(false) }
+            if (!fullPage) Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { webViewRef?.goBack() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.br_back))
                 }
-                IconButton(onClick = { webViewRef?.goForward() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward")
+                OutlinedTextField(
+                    value = if (addressFocused) state.addressInput
+                        else android.net.Uri.parse(state.addressInput).host ?: state.addressInput,
+                    onValueChange = viewModel::onAddressChanged,
+                    placeholder = { Text(stringResource(R.string.browser_url_hint), maxLines = 1) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
+                    shape = RoundedCornerShape(28.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { load(state.addressInput) }),
+                    trailingIcon = {
+                        if (addressFocused && state.addressInput.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onAddressChanged("") }) {
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.br_clear))
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f).onFocusChanged { addressFocused = it.isFocused }
+                )
+                IconButton(onClick = { webViewRef?.reload() }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.br_refresh))
                 }
-                IconButton(onClick = { webViewRef?.reload() }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                IconButton(onClick = { load("https://m.youtube.com") }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Default.Home, contentDescription = stringResource(R.string.br_home))
                 }
-                IconButton(onClick = {
-                    viewModel.toggleDesktopMode()
-                    webViewRef?.let { wv ->
-                        wv.settings.userAgentString = if (viewModel.uiState.value.desktopMode) desktopUa else mobileUa
-                        wv.reload()
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.br_more))
                     }
-                }) {
-                    Icon(
-                        Icons.Default.DesktopWindows,
-                        contentDescription = stringResource(R.string.desktop_mode),
-                        tint = if (state.desktopMode) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = { viewModel.saveCurrentBookmark() }) {
-                    Icon(Icons.Default.BookmarkAdd, contentDescription = "Save Bookmark")
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        @Composable
+                        fun entry(label: Int, action: () -> Unit) = DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            onClick = { menuOpen = false; action() }
+                        )
+                        entry(R.string.br_full_page) { fullPage = true }
+                        entry(R.string.br_forward) { webViewRef?.goForward() }
+                        entry(R.string.desktop_mode) {
+                            viewModel.toggleDesktopMode()
+                    webViewRef?.let { wv ->
+                        wv.settings.userAgentString = uaFor(wv.url.orEmpty())
+                        wv.reload()
+                        }
+                        }
+                        entry(R.string.br_save_bookmark) { viewModel.saveCurrentBookmark() }
+                        entry(R.string.bookmarks) { showBookmarks = true }
+                    }
                 }
             }
 
             if (state.pageProgress in 1..99) {
                 LinearProgressIndicator(
                     progress = { state.pageProgress / 100f },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(2.dp)
                 )
             }
 
-            Box(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 AndroidView(
                     onRelease = { view ->
                         (view as? WebView)?.let {
@@ -258,6 +321,10 @@ fun BrowserScreen(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            // Without MATCH_PARENT many video sites render black or zero height.
+                            layoutParams = android.view.ViewGroup.LayoutParams(-1, -1)
+                            this.settings.builtInZoomControls = true
+                            this.settings.displayZoomControls = false
                             this.settings.javaScriptEnabled = true
                             this.settings.domStorageEnabled = true
                             this.settings.mediaPlaybackRequiresUserGesture = false
@@ -276,7 +343,11 @@ fun BrowserScreen(
                                 }
 
                                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                    viewModel.onProgress(newProgress)
+                                    // Fewer state updates means fewer recompositions while loading.
+                                    val shown = viewModel.uiState.value.pageProgress
+                                    if (newProgress == 100 || kotlin.math.abs(newProgress - shown) >= 5) {
+                                        viewModel.onProgress(newProgress)
+                                    }
                                 }
 
                                 override fun onReceivedTitle(view: WebView?, title: String?) {
@@ -286,7 +357,16 @@ fun BrowserScreen(
 
                             webViewClient = object : WebViewClient() {
                                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                    loadFailed = false
                                     if (!url.isNullOrBlank()) viewModel.onPageStarted(url)
+                                }
+
+                                override fun onReceivedError(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                    error: android.webkit.WebResourceError?
+                                ) {
+                                    if (request?.isForMainFrame == true) loadFailed = true
                                 }
 
                                 // Facebook pushes fb:// and intent:// links that WebView cannot load.
@@ -295,14 +375,20 @@ fun BrowserScreen(
                                     request: WebResourceRequest?
                                 ): Boolean {
                                     val uri = request?.url ?: return false
-                                    if (uri.scheme == "http" || uri.scheme == "https") return false
+                                    if (uri.scheme == "http" || uri.scheme == "https") {
+                                        val url = uri.toString()
+                                        if (view == null || request?.isForMainFrame != true ||
+                                            view.settings.userAgentString == uaFor(url)) return false
+                                        view.open(url)
+                                        return true
+                                    }
                                     if (uri.scheme == "intent") {
                                         runCatching {
                                             Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
                                                 .getStringExtra("browser_fallback_url")
                                         }.getOrNull()
                                             ?.takeIf { it.startsWith("https://") }
-                                            ?.let { view?.loadUrl(it) }
+                                            ?.let { view?.open(it) }
                                     }
                                     return true
                                 }
@@ -337,11 +423,37 @@ fun BrowserScreen(
                             this.settings.useWideViewPort = true
                             val restored = initialUrl.isNullOrBlank() && !viewModel.webState.isEmpty &&
                                 restoreState(viewModel.webState) != null
-                            if (!restored) loadUrl(viewModel.uiState.value.currentUrl)
+                            if (restored) settings.userAgentString = uaFor(viewModel.uiState.value.currentUrl)
+                            else open(viewModel.uiState.value.currentUrl)
                             webViewRef = this
                         }
                     }
                 )
+                if (fullPage) {
+                    // Back still navigates the page; this button leaves full-page mode.
+                    androidx.compose.material3.SmallFloatingActionButton(
+                        onClick = { fullPage = false },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.br_exit_full_page))
+                    }
+                }
+                if (loadFailed) {
+                    androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(stringResource(R.string.br_load_error))
+                            TextButton(onClick = { loadFailed = false; webViewRef?.reload() }) {
+                                Text(stringResource(R.string.br_retry))
+                            }
+                        }
+                    }
+                } else if (state.pageProgress in 1..30) {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
             }
         }
     }
@@ -364,50 +476,37 @@ fun BrowserScreen(
         )
     }
 
-    // Sniffed direct streams dialog
+    // Sniffed direct streams sheet
     if (showSniffedDialog) {
-        AlertDialog(
-            onDismissRequest = { showSniffedDialog = false },
-            title = { Text(stringResource(R.string.detected_streams, state.detectedMediaUrls.size)) },
-            text = {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item {
-                        TextButton(onClick = {
-                            showSniffedDialog = false
-                            viewModel.extractUrl(state.currentUrl)
-                        }) {
-                            Text("Analyze Current Page URL")
-                        }
-                    }
-                    items(state.detectedMediaUrls) { streamUrl ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    showSniffedDialog = false
-                                    viewModel.extractUrl(streamUrl)
-                                }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
+        ModalBottomSheet(onDismissRequest = { showSniffedDialog = false }) {
+            Text(
+                stringResource(R.string.detected_streams, state.detectedMediaUrls.size),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            TextButton(
+                onClick = { showSniffedDialog = false; viewModel.extractUrl(state.currentUrl) },
+                modifier = Modifier.padding(horizontal = 8.dp)
+            ) { Text(stringResource(R.string.br_analyze)) }
+            LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                items(state.detectedMediaUrls, key = { it }) { streamUrl ->
+                    ListItem(
+                        headlineContent = {
                             Text(
-                                text = streamUrl,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                streamUrl.substringBefore('?').substringAfterLast('/'),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
+                        },
+                        supportingContent = { Text(streamUrl, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingContent = { Icon(Icons.Default.Download, contentDescription = null) },
+                        modifier = Modifier.clickable {
+                            showSniffedDialog = false
+                            viewModel.extractUrl(streamUrl)
                         }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSniffedDialog = false }) {
-                    Text(stringResource(R.string.close))
+                    )
                 }
             }
-        )
+        }
     }
 
     // Bookmarks dialog
@@ -417,7 +516,7 @@ fun BrowserScreen(
             title = { Text(stringResource(R.string.bookmarks)) },
             text = {
                 if (bookmarks.isEmpty()) {
-                    Text("No bookmarks saved yet.")
+                    Text(stringResource(R.string.br_no_bookmarks))
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(bookmarks, key = { it.url }) { bm ->
@@ -427,7 +526,7 @@ fun BrowserScreen(
                                     .clickable {
                                         showBookmarks = false
                                         viewModel.navigateTo(bm.url)
-                                        webViewRef?.loadUrl(bm.url)
+                                        webViewRef?.open(bm.url)
                                     }
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically

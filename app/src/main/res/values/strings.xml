@@ -127,4 +127,22 @@
     <string name="action_pause">Pause</string>
     <string name="action_resume">Resume</string>
     <string name="error_not_video">Open a video first, then tap Download.</string>
+    <string name="size_unknown">Size unknown</string>
+    <string name="video_audio">Video + audio</string>
+    <string name="video_best_audio">Video + best audio</string>
+    <string name="source_streams">Source streams</string>
+    <string name="br_back">Back</string>
+    <string name="br_forward">Forward</string>
+    <string name="br_refresh">Refresh</string>
+    <string name="br_home">Home</string>
+    <string name="br_clear">Clear address</string>
+    <string name="br_more">More</string>
+    <string name="br_save_bookmark">Save bookmark</string>
+    <string name="br_analyze">Analyze current page</string>
+    <string name="br_no_bookmarks">No bookmarks saved yet.</string>
+    <string name="size_breakdown">Video %1$s + audio %2$s</string>
+    <string name="br_load_error">Could not load the page. Check your connection.</string>
+    <string name="br_retry">Retry</string>
+    <string name="br_full_page">Full screen</string>
+    <string name="br_exit_full_page">Exit full screen</string>
 </resources>

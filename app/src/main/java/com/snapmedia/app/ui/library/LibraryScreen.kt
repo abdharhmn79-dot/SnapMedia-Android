@@ -80,6 +80,7 @@ fun LibraryScreen(
     var deleteTarget by remember { mutableStateOf<DownloadEntity?>(null) }
 
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.nav_library), fontWeight = FontWeight.Bold) },
@@ -176,7 +177,7 @@ fun LibraryScreen(
                         )
                     } else {
                         LazyColumn(
-                            contentPadding = PaddingValues(12.dp),
+                            contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             items(state.playlists, key = { it.playlist.id }) { pw ->
@@ -320,7 +321,7 @@ private fun MediaListSection(
         return
     }
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(items, key = { it.id }) { item ->

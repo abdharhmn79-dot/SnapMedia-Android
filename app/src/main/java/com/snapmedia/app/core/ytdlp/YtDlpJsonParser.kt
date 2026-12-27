@@ -146,7 +146,8 @@ object YtDlpJsonParser {
             fileSizeBytes = fileSize,
             abrKbps = abr,
             tbrKbps = tbr,
-            note = note
+            note = note,
+            sizeIsApprox = obj.longOrNull("filesize") == null
         )
     }
 

@@ -127,4 +127,22 @@
     <string name="action_pause">إيقاف مؤقت</string>
     <string name="action_resume">استئناف</string>
     <string name="error_not_video">افتح الفيديو أولاً ثم اضغط تحميل.</string>
+    <string name="size_unknown">الحجم غير معروف</string>
+    <string name="video_audio">فيديو وصوت</string>
+    <string name="video_best_audio">فيديو + أفضل صوت</string>
+    <string name="source_streams">صيغ المصدر</string>
+    <string name="br_back">رجوع</string>
+    <string name="br_forward">التالي</string>
+    <string name="br_refresh">تحديث</string>
+    <string name="br_home">الصفحة الرئيسية</string>
+    <string name="br_clear">مسح الرابط</string>
+    <string name="br_more">المزيد</string>
+    <string name="br_save_bookmark">حفظ في المفضلة</string>
+    <string name="br_analyze">تحليل الصفحة الحالية</string>
+    <string name="br_no_bookmarks">لا توجد مفضلة محفوظة بعد.</string>
+    <string name="size_breakdown">الفيديو %1$s + الصوت %2$s</string>
+    <string name="br_load_error">تعذر تحميل الصفحة. تحقق من الاتصال.</string>
+    <string name="br_retry">إعادة المحاولة</string>
+    <string name="br_full_page">ملء الشاشة</string>
+    <string name="br_exit_full_page">إنهاء ملء الشاشة</string>
 </resources>

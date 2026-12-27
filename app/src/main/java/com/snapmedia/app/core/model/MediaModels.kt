@@ -55,7 +55,8 @@ data class FormatOption(
     val fileSizeBytes: Long = 0L,
     val abrKbps: Double = 0.0,
     val tbrKbps: Double = 0.0,
-    val note: String? = null
+    val note: String? = null,
+    val sizeIsApprox: Boolean = false
 ) {
     val isVideoOnly: Boolean
         get() = !vcodec.isNullOrBlank() && vcodec != "none" && (acodec.isNullOrBlank() || acodec == "none")
