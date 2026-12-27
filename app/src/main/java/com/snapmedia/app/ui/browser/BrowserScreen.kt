@@ -128,7 +128,7 @@ fun BrowserScreen(
     }
     fun WebView.open(url: String) {
         val target = url.replace("://m.facebook.com", "://www.facebook.com")
-        settings.userAgentString = uaFor(target)
+        this.settings.userAgentString = uaFor(target)
         loadUrl(target)
     }
 
@@ -423,7 +423,7 @@ fun BrowserScreen(
                             this.settings.useWideViewPort = true
                             val restored = initialUrl.isNullOrBlank() && !viewModel.webState.isEmpty &&
                                 restoreState(viewModel.webState) != null
-                            if (restored) settings.userAgentString = uaFor(viewModel.uiState.value.currentUrl)
+                            if (restored) this.settings.userAgentString = uaFor(viewModel.uiState.value.currentUrl)
                             else open(viewModel.uiState.value.currentUrl)
                             webViewRef = this
                         }
