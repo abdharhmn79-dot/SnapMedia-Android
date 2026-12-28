@@ -145,4 +145,14 @@
     <string name="br_retry">Retry</string>
     <string name="br_full_page">Full screen</string>
     <string name="br_exit_full_page">Exit full screen</string>
+    <string name="history_title">Browsing history</string>
+    <string name="history_search">Search history</string>
+    <string name="history_clear">Clear all history</string>
+    <string name="history_delete">Delete</string>
+    <string name="sessions_title">Sessions and sign out</string>
+    <string name="sessions_none">No signed-in platforms</string>
+    <string name="sessions_sign_out">Sign out</string>
+    <string name="sessions_clear_all">Clear all sessions</string>
+    <string name="br_exit_close">Close</string>
+    <string name="popup_open_here">Open in browser</string>
 </resources>

@@ -33,6 +33,15 @@ android {
         !releaseKeyPassword.isNullOrBlank()
 
     signingConfigs {
+        // A fixed key kept in the repo, so every CI build installs over the previous one.
+        getByName("debug") {
+            storeFile = file("snapmedia-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            enableV1Signing = true
+            enableV2Signing = true
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(keystorePath!!)

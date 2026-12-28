@@ -145,4 +145,14 @@
     <string name="br_retry">إعادة المحاولة</string>
     <string name="br_full_page">ملء الشاشة</string>
     <string name="br_exit_full_page">إنهاء ملء الشاشة</string>
+    <string name="history_title">سجل التصفح (History)</string>
+    <string name="history_search">ابحث في السجل</string>
+    <string name="history_clear">مسح السجل بالكامل</string>
+    <string name="history_delete">حذف</string>
+    <string name="sessions_title">إدارة الجلسات وتسجيل الخروج</string>
+    <string name="sessions_none">لا توجد منصات مسجل الدخول إليها</string>
+    <string name="sessions_sign_out">تسجيل الخروج</string>
+    <string name="sessions_clear_all">مسح جميع الجلسات</string>
+    <string name="br_exit_close">إغلاق</string>
+    <string name="popup_open_here">فتح في المتصفح</string>
 </resources>

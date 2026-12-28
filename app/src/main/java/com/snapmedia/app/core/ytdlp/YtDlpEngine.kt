@@ -80,7 +80,12 @@ class YtDlpEngine(private val appContext: Context) {
     private fun <T> withCookies(url: String, request: YoutubeDLRequest, block: () -> T): T {
         var file: File? = null
         runCatching {
-            val host = Uri.parse(url).host.orEmpty().lowercase()
+            val host = when (val h = Uri.parse(url).host.orEmpty().lowercase()) {
+                "youtu.be" -> "youtube.com"
+                "fb.watch" -> "facebook.com"
+                "twitter.com", "mobile.twitter.com" -> "x.com"
+                else -> h
+            }
             val domain = listOf("youtube.com", "facebook.com", "instagram.com", "x.com", "tiktok.com")
                 .firstOrNull { host == it || host.endsWith(".$it") } ?: return@runCatching
             val cookies = CookieManager.getInstance().getCookie("https://www.$domain") ?: return@runCatching

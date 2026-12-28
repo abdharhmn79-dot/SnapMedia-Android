@@ -1,5 +1,6 @@
 package com.snapmedia.app.ui.browser
 
+import kotlinx.coroutines.launch
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.material3.DropdownMenu
@@ -114,12 +115,9 @@ fun BrowserScreen(
         }
     }
 
-    val uaContext = androidx.compose.ui.platform.LocalContext.current
-    val mobileUa = remember {
-        android.webkit.WebSettings.getDefaultUserAgent(uaContext)
-            .replace("; wv", "").replace(Regex("Version/[\\d.]+ "), "")
-    }
-    val desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    // A standard Chrome identity: the "; wv" marker makes Google sign-in refuse the page.
+    val mobileUa = "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    val desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
     fun uaFor(url: String): String {
         val host = android.net.Uri.parse(url).host.orEmpty()
@@ -186,6 +184,14 @@ fun BrowserScreen(
                 onFullPageChange(false)
             }
         }
+    }
+    var popup by remember { mutableStateOf<WebView?>(null) }
+    var showHistory by remember { mutableStateOf(false) }
+    var showSessions by remember { mutableStateOf(false) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val historyScope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { CookieManager.getInstance().flush() }
     }
     var loadFailed by remember { mutableStateOf(false) }
     var addressFocused by remember { mutableStateOf(false) }
@@ -298,6 +304,8 @@ fun BrowserScreen(
                         }
                         entry(R.string.br_save_bookmark) { viewModel.saveCurrentBookmark() }
                         entry(R.string.bookmarks) { showBookmarks = true }
+                        entry(R.string.history_title) { showHistory = true }
+                        entry(R.string.sessions_title) { showSessions = true }
                     }
                 }
             }
@@ -327,6 +335,10 @@ fun BrowserScreen(
                             this.settings.displayZoomControls = false
                             this.settings.javaScriptEnabled = true
                             this.settings.domStorageEnabled = true
+                            this.settings.databaseEnabled = true
+                            this.settings.setSupportMultipleWindows(true)
+                            this.settings.javaScriptCanOpenWindowsAutomatically = true
+                            CookieManager.getInstance().setAcceptCookie(true)
                             this.settings.mediaPlaybackRequiresUserGesture = false
                             this.settings.useWideViewPort = true
                             this.settings.loadWithOverviewMode = true
@@ -334,6 +346,38 @@ fun BrowserScreen(
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
                             webChromeClient = object : WebChromeClient() {
+                                override fun onCreateWindow(
+                                    view: WebView, isDialog: Boolean, isUserGesture: Boolean,
+                                    resultMsg: android.os.Message
+                                ): Boolean {
+                                    val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                                    if (!isUserGesture) return false // blocks ad pop-ups
+                                    val child = WebView(view.context)
+                                    child.layoutParams = android.view.ViewGroup.LayoutParams(-1, -1)
+                                    child.settings.javaScriptEnabled = true
+                                    child.settings.domStorageEnabled = true
+                                    child.settings.databaseEnabled = true
+                                    child.settings.userAgentString = mobileUa
+                                    CookieManager.getInstance().setAcceptThirdPartyCookies(child, true)
+                                    child.webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(v: WebView?, request: WebResourceRequest?) =
+                                            request?.url?.scheme !in listOf("http", "https")
+                                        override fun onPageFinished(v: WebView?, url: String?) {
+                                            CookieManager.getInstance().flush()
+                                        }
+                                    }
+                                    child.webChromeClient = object : WebChromeClient() {
+                                        override fun onCloseWindow(window: WebView?) {
+                                            CookieManager.getInstance().flush()
+                                            popup = null
+                                        }
+                                    }
+                                    popup = child
+                                    transport.webView = child
+                                    resultMsg.sendToTarget()
+                                    return true
+                                }
+
                                 override fun onShowCustomView(view: android.view.View?, callback: CustomViewCallback?) {
                                     if (view != null && callback != null) fullscreen = view to callback
                                 }
@@ -393,10 +437,16 @@ fun BrowserScreen(
                                     return true
                                 }
 
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    CookieManager.getInstance().flush()
+                                    if (url != null) historyScope.launch { recordVisit(appContext, view?.title, url) }
+                                }
+
                                 // Single-page sites change the URL without a page load.
                                 override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                                     if (!url.isNullOrBlank() && url != viewModel.uiState.value.currentUrl) {
                                         viewModel.onUrlChanged(url)
+                                        historyScope.launch { recordVisit(appContext, null, url) }
                                     }
                                 }
 
@@ -504,6 +554,43 @@ fun BrowserScreen(
                             viewModel.extractUrl(streamUrl)
                         }
                     )
+                }
+            }
+        }
+    }
+
+    if (showHistory) {
+        HistorySheet(
+            onOpen = { viewModel.navigateTo(it); webViewRef?.open(it) },
+            onDismiss = { showHistory = false }
+        )
+    }
+    if (showSessions) {
+        SessionsDialog(onChanged = { webViewRef?.reload() }, onDismiss = { showSessions = false })
+    }
+    popup?.let { child ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { popup = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
+                Column {
+                    Row {
+                        // For flows that never call window.close().
+                        TextButton(onClick = { popup = null; webViewRef?.reload() }) {
+                            Text(stringResource(R.string.br_exit_close))
+                        }
+                        TextButton(onClick = { child.url?.let { webViewRef?.open(it) }; popup = null }) {
+                            Text(stringResource(R.string.popup_open_here))
+                        }
+                    }
+                    androidx.compose.runtime.key(child) {
+                        AndroidView(
+                            factory = { child },
+                            onRelease = { it.destroy() },
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        )
+                    }
                 }
             }
         }
